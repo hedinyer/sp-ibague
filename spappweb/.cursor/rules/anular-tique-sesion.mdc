@@ -1,0 +1,16 @@
+# Anular tique — sesión dueña
+
+Al anular un tique de `ventas_producto`, **no** compares `created_at` contra la caja de hoy (`cajaAbiertaHoy` / `fecha = today`).
+
+## Regla
+
+La sesión dueña es la más reciente de `caja_sesiones` con `opened_at <= venta.created_at`.
+
+- Si esa sesión tiene `closed_at` → rechazar (arqueo congelado).
+- Si sigue abierta → permitir, aunque hoy ya hayan abierto otra sesión.
+
+Usar `motivoBloqueoAnularTique` / `sesionDueñaDeVenta` en `src/lib/caja/anular-tique-sesion.ts`.
+
+## Por qué
+
+Se puede abrir la caja de un día nuevo sin cerrar la anterior. Exigir `created_at >= opened_at` de hoy bloqueaba tiques de ayer con el mensaje falso «turno ya cerrado» aunque el arqueo de ayer no estuviera congelado (p. ej. tique 000097).

@@ -1,0 +1,19 @@
+---
+description: placadesign — input con aspecto de placa colombiana
+globs: "**/*placa*"
+alwaysApply: false
+---
+
+# placadesign
+
+Cuando el usuario diga **placadesign** (o pida el buscador/input de placa estilo placa real), usar el componente `PlacaDesign` en `@/components/ui/placa-design`.
+
+## Tokens
+
+- Fondo `#FCDD09`, borde negro `3px`, sombra `0_2px_0` + `0_6px_16px`
+- Proporción **2:1**, ancho base `w-56`
+- Tipografía placa `text-[2.31rem] font-black tracking-[0.08em]`
+- Pie `COLOMBIA` en `text-[8px] tracking-[0.28em]`
+- Formato moto CO: **AAA-12A** (`formatPlacaDesignInput` / `placaDesignLimpia`)
+
+No reinventar el markup: importar `PlacaDesign`.

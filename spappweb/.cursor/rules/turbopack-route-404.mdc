@@ -1,0 +1,15 @@
+---
+description: Turbopack 404s when git root is the parent monorepo
+alwaysApply: true
+---
+
+# Turbopack route 404s (spappweb)
+
+El repo git vive en el padre (`SPsolucionesBGA`), no en `spappweb`. Turbopack a veces infiere esa raíz y el árbol de rutas queda incompleto: páginas nuevas (`/recogidas`, `/cotizacion`, `/railweb`, …) responden **404** aunque el `page.tsx` exista; rutas viejas pueden seguir OK.
+
+## Qué hacer
+
+1. `npm run dev` usa **webpack** (`next dev --webpack`). No vuelvas a Turbopack por defecto.
+2. Si alguien insiste en turbo: `npm run dev:turbo`, con `turbopack.root` en `path.join(__dirname)` de `spappweb`. No definas `outputFileTracingRoot`: Vercel busca `.next` en `/vercel/path0` (el git padre) y el deploy falla con ENOENT aunque el build haya compilado.
+3. Ante 404 fantasma: parar el server, borrar `.next`, reiniciar con webpack.
+4. `/json/version` → 204 es la sonda CDP de Cursor/Chrome; si da 404, el árbol de rutas está roto (mismo bug).

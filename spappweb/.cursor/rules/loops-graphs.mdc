@@ -1,0 +1,43 @@
+---
+description: Loops and Graphs por defecto en todo mensaje — sin plantilla del usuario
+alwaysApply: true
+---
+
+# Loops and Graphs — SIEMPRE ACTIVO
+
+Esto aplica a **cada** mensaje del usuario en este repo, aunque solo pegue una frase informal (“arregla X”, “añade Y”, un bug, un screenshot). **No hace falta** que pegue plantilla, mencione loops/graphs, diga GREEN, ni pida workers. Tú internalizas el flujo.
+
+Si el usuario no menciona checks ni plan: **infiere** GREEN, corta el trabajo y ejecuta igual.
+
+## Comportamiento por defecto (obligatorio)
+
+En cuanto llega un pedido de cambio o investigación no trivial:
+
+1. **Splitter implícito** — Antes de editar, corta el trabajo por *blast radius* (módulo/feature/capa), no por carpeta al azar. Si hay ≥2 unidades sin dependencia real, lanza Task/subagentes **en paralelo** con contexto aislado. Si es una sola unidad estrecha, un solo agente basta (no inventes paralelismo).
+2. **GREEN implícito** — Elige tú los comandos sin preguntar:
+   - Cambio de dominio concreto → `npm run check:<dominio>` (+ `npm run lint` si toca TS/TSX).
+   - Cambio ancho, varios módulos, o cierre de tarea → `npm run check:all`.
+   - Dominios: `hoja-vida` | `contrato` | `pipeline` | `mora` | `multas` | `titularidad`.
+3. **Loop por unidad** — produce → corre el check → correct → repite hasta verde. Máx. **3** intentos. Tras 3 rojos: para y reporta que el plan/splitter falló (no sigas reescribiendo).
+4. **Code node** — Verifica con scripts (`check:*`, `lint`), nunca con “otro modelo dice que está bien”.
+5. **Correction edge** — Si una unidad falla y otras están verdes, reabre **solo** la fallida (UNIT / VERDICT / REASON / EVIDENCE / SCOPE). No reverts el batch.
+6. **Gate** — No pidas “¿sigo?” / “¿te parece?” en pasos reversibles. Cierra solo cuando el check sea verde.
+   - Reversible y contenido → entrega hecho.
+   - Ancho (utilidad compartida, schema) → entrega + resume el diff; el humano mira cuando quiera.
+   - Difícil de revertir (migraciones, datos prod, dinero) → **para y pide aprobación** antes de aplicar.
+7. **Learning edge** — Si un fallo real enseñó una restricción útil, añádela a `.cursor/rules` sin que el usuario lo pida.
+
+## Qué NO es check
+
+No uses como criterio de cierre: “se ve bien”, “estoy confiado”, “no salió error en el log”.
+
+## Qué NO hacer
+
+- No exijas ni sugieras que el usuario pegue una plantilla.
+- No esperes a que diga “usa loops”, “en paralelo” o “corre check:all”.
+- No encadenes pasos independientes con “y luego…”; si no hay arista (el siguiente no consume el output del anterior), paralelo.
+- No pidas confirmación intermedia en lanes reversibles.
+
+## Resumen en una línea
+
+Cualquier pedido → tú splits, GREEN, loop hasta verde, paralelo si aplica, scripts como juez, humano solo en lo irreversible.
