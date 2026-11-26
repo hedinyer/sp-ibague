@@ -20,6 +20,7 @@ export const EMPRESA_PROPIETARIA = {
   nequi: "3007680703",
   daviviendaCuenta: "0550047600156104",
   llave: "3170102020",
+  whatsappComprobantes: "3168011903",
   marcaMoto: "BERA",
   logoFile: "logosolucionesgarrido.jpg",
   firmaFile: "firmanicolas.jpg",
@@ -97,12 +98,17 @@ export function buildFormaPagoSaldoText(
   valorCuota: string,
   numPeriodos = PERIODOS_ANUALES[frecuencia],
 ): string {
-  return `El saldo restante será cancelado directamente por EL CONTRATANTE a favor de EL PROPIETARIO en ${numPeriodos} cuotas ${CUOTA_ADJETIVO[frecuencia]} de ${valorCuota} M/cte.`;
+  // ponytail: quincenal 24×15=360 + cuota final de 5 días en talonario (365).
+  const diasExtra =
+    frecuencia === "quincenal" && numPeriodos === PERIODOS_ANUALES.quincenal
+      ? " más cinco (5) días"
+      : "";
+  return `El saldo restante será cancelado directamente por EL CONTRATANTE a favor de EL PROPIETARIO en ${numPeriodos} cuotas ${CUOTA_ADJETIVO[frecuencia]} de ${valorCuota} M/cte.${diasExtra}`;
 }
 
 export function buildMediosPagoText(): string {
   const e = EMPRESA_PROPIETARIA;
-  return `Nequi ${e.nequi} a nombre de ${e.representante}, por la llave ${e.llave}, o en la cuenta de ahorros Davivienda No. ${e.daviviendaCuenta} de ${e.razonSocialCorto} (NIT ${e.nit}).`;
+  return `Nequi ${e.nequi} a nombre de ${e.representante}, por la llave ${e.llave}, o en la cuenta de ahorros Davivienda No. ${e.daviviendaCuenta} de ${e.razonSocialCorto} (NIT ${e.nit}). Los comprobantes de pago deberán enviarse al WhatsApp ${e.whatsappComprobantes}.`;
 }
 
 export function totalContratoMonto(
@@ -110,7 +116,12 @@ export function totalContratoMonto(
   montoCuotaPeriodo: number,
   frecuencia: FrecuenciaPago,
 ): number {
-  return cuotaInicial + montoCuotaPeriodo * PERIODOS_ANUALES[frecuencia];
+  const base = cuotaInicial + montoCuotaPeriodo * PERIODOS_ANUALES[frecuencia];
+  // Quincenal: suma la cuota final de 5 días del talonario.
+  if (frecuencia === "quincenal") {
+    return base + Math.max(1, Math.round((montoCuotaPeriodo * 5) / 15));
+  }
+  return base;
 }
 
 export function buildContratoComercial(compra: CompraContratoInput): Omit<
@@ -310,7 +321,7 @@ export const blocks: ClausulaBlock[] = [
 ];
 
 export function buildClausulaMantenimientoText(): string {
-  return "El cambio de aceite deberá realizarse cada quinientos (500) kilómetros y su costo será siempre asumido por EL CONTRATANTE. BERA, en calidad de concesionario, cubrirá sin costo para EL CONTRATANTE la mano de obra y la revisión del mantenimiento preventivo en los servicios correspondientes a quinientos (500), mil (1.000) y mil quinientos (1.500) kilómetros; el aceite, lubricantes y repuestos necesarios en dichos servicios serán pagados por EL CONTRATANTE. A partir de los dos mil (2.000) kilómetros en adelante, EL CONTRATANTE asumirá el valor del cambio de aceite y del mantenimiento preventivo, medio o general que corresponda, conforme a las tarifas vigentes del taller autorizado.";
+  return "El cambio de aceite deberá realizarse cada mil (1.000) kilómetros hasta completar doce mil (12.000) kilómetros, y su costo será siempre asumido por EL CONTRATANTE, conforme a las tarifas vigentes del taller autorizado.";
 }
 
 export const firmaTemplate = `Para constancia se firma en Ibagué a los [DIA] (xx) día del mes de [MES] de dos mil [ANIO] ([ANIO_NUM]), por quienes en el intervinieron.
@@ -429,8 +440,11 @@ export function contratoClausulasSelfCheck(): void {
     throw new Error("buildFormaPagoSaldoText semanal");
   }
   const saldoQui = buildFormaPagoSaldoText("quincenal", "$50.000");
-  if (!saldoQui.includes("24 cuotas quincenales")) {
-    throw new Error("buildFormaPagoSaldoText quincenal debe ser 24");
+  if (
+    !saldoQui.includes("24 cuotas quincenales") ||
+    !saldoQui.includes("más cinco (5) días")
+  ) {
+    throw new Error("buildFormaPagoSaldoText quincenal debe ser 24 + 5 días");
   }
   const saldoMen = buildFormaPagoSaldoText("mensual", "$50.000");
   if (!saldoMen.includes("12 cuotas mensuales")) {
@@ -444,7 +458,7 @@ export function contratoClausulasSelfCheck(): void {
     throw new Error("cláusula duración debe usar [DURACION]");
   }
   const mant = buildClausulaMantenimientoText();
-  if (!mant.includes("500") || !mant.includes("2.000")) {
+  if (!mant.includes("1.000") || !mant.includes("12.000")) {
     throw new Error("buildClausulaMantenimientoText");
   }
   const medios = buildMediosPagoText();
@@ -453,6 +467,9 @@ export function contratoClausulasSelfCheck(): void {
   }
   if (!medios.includes(EMPRESA_PROPIETARIA.llave)) {
     throw new Error("buildMediosPagoText llave");
+  }
+  if (!medios.includes(EMPRESA_PROPIETARIA.whatsappComprobantes)) {
+    throw new Error("buildMediosPagoText whatsapp comprobantes");
   }
   if (introTemplate.includes("Bucaramanga") || introTemplate.includes("Santander")) {
     throw new Error("intro debe decir Ibagué, Tolima");

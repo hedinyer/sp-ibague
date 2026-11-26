@@ -15,6 +15,7 @@ const checks = [
   "src/lib/admin/titularidad.check.ts",
   "src/lib/garaje/stock-segunda.check.ts",
   "src/lib/payments/primer-pago-progress.check.ts",
+  "src/lib/payments/ensure-quincenal-cierre-5dias.check.ts",
   "src/lib/caja/caja-punto.check.ts",
   "src/lib/caja/caja-grafo.check.ts",
   "src/lib/caja/consecutivos.check.ts",

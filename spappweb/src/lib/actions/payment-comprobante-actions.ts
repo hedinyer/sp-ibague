@@ -1482,7 +1482,15 @@ export async function cerrarPrimerPago(input: {
     .eq("id", parsed.compraId)
     .maybeSingle();
 
-  return { ok: true, estado: (final?.estado as string) ?? "lista_retiro" };
+  const estadoFinal = (final?.estado as string) ?? "lista_retiro";
+  if (estadoFinal === "lista_retiro" || estadoFinal === "entregada") {
+    const { ensureQuincenalCierre5Dias } = await import(
+      "@/lib/payments/ensure-quincenal-cierre-5dias"
+    );
+    await ensureQuincenalCierre5Dias(supabase, parsed.compraId);
+  }
+
+  return { ok: true, estado: estadoFinal };
 }
 
 export async function registrarCobroPrimerPago(

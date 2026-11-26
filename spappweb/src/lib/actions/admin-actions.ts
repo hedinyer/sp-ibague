@@ -546,6 +546,12 @@ export async function markDelivered(compraId: string, userId: number) {
     .neq("estado", "cancelada");
 
   if (error) throw new Error(mapDbError(error.message));
+
+  const { ensureQuincenalCierre5Dias } = await import(
+    "@/lib/payments/ensure-quincenal-cierre-5dias"
+  );
+  await ensureQuincenalCierre5Dias(supabase, compraId);
+
   if (compra.garaje_moto_id) {
     await supabase
       .from("garaje_motos")
