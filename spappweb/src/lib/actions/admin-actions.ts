@@ -15,12 +15,7 @@ import {
   emitPipelineEvent,
 } from "@/lib/agent/pipeline-events";
 import { MONTO_VISITA_DEFAULT } from "@/lib/payments/visita-monto";
-import {
-  condicionFromAdminData,
-  diasContratoFromAdminData,
-  esRenovacionFromAdminData,
-  type CompraContratoInput,
-} from "@/lib/contracts/contrato-renting-clausulas";
+import { type CompraContratoInput } from "@/lib/contracts/contrato-renting-clausulas";
 import {
   hojaVidaFormSchema,
   hojaVidaFormToJson,
@@ -296,9 +291,6 @@ export async function updateContractHojaVida(
             frecuencia_pago: compra.frecuencia_pago as FrecuenciaPago,
             cuota_inicial_monto: compra.cuota_inicial_monto as number,
             monto_cuota_periodo: compra.monto_cuota_periodo as number,
-            condicion: condicionFromAdminData(compra.admin_data),
-            diasContrato: diasContratoFromAdminData(compra.admin_data),
-            esRenovacion: esRenovacionFromAdminData(compra.admin_data),
           }
         : null;
 

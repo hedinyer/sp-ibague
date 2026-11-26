@@ -1,10 +1,11 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildContratoComercial, condicionFromAdminData, diasContratoFromAdminData, esRenovacionFromAdminData } from "@/lib/contracts/contrato-renting-clausulas";
+import { buildContratoComercial } from "@/lib/contracts/contrato-renting-clausulas";
 import {
   prefillFromHojaYContrato,
   resolveHojaVidaForContract,
 } from "@/lib/contracts/contract-prefill";
 import {
+  etiquetaDocCorta,
   TIPO_IDENTIFICACION_LABELS,
 } from "@/lib/contracts/hoja-vida-schema";
 import { ContractSignFlow } from "@/components/contrato/contract-sign-flow";
@@ -73,7 +74,7 @@ export default async function ContratoPage({
   let { data: compra } = await supabase
     .from("user_moto_compra")
     .select(
-      "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, admin_data",
+      "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
     )
     .eq("digital_contract_id", contractId)
     .maybeSingle();
@@ -82,7 +83,7 @@ export default async function ContratoPage({
     const { data: byUser } = await supabase
       .from("user_moto_compra")
       .select(
-        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, admin_data",
+        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
       )
       .eq("user_id", contract.user_id)
       .maybeSingle();
@@ -120,6 +121,7 @@ export default async function ContratoPage({
   const tipoLabel = hoja.tipo_identificacion
     ? TIPO_IDENTIFICACION_LABELS[hoja.tipo_identificacion]
     : "";
+  const tipoDocCorto = etiquetaDocCorta(hoja.tipo_identificacion);
 
   return (
     <ContractSignFlow
@@ -131,6 +133,7 @@ export default async function ContratoPage({
         celular: hoja.celular,
         correo: hoja.correo,
       }}
+      tipoDocContratante={tipoDocCorto}
       comercial={buildContratoComercial({
         modelo: compra.modelo as string,
         color: compra.color as string,
@@ -140,9 +143,6 @@ export default async function ContratoPage({
         frecuencia_pago: compra.frecuencia_pago as FrecuenciaPago,
         cuota_inicial_monto: compra.cuota_inicial_monto as number,
         monto_cuota_periodo: compra.monto_cuota_periodo as number,
-        condicion: condicionFromAdminData(compra.admin_data),
-        diasContrato: diasContratoFromAdminData(compra.admin_data),
-        esRenovacion: esRenovacionFromAdminData(compra.admin_data),
       })}
     />
   );

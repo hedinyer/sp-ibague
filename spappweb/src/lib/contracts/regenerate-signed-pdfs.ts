@@ -2,19 +2,64 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  buildContratoDataFromStored,
+  buildContratoComercial,
   type CompraContratoInput,
+  type ContratoData,
 } from "@/lib/contracts/contrato-renting-clausulas";
 import {
   generateContratoPdf,
   generateHojaVidaPdf,
 } from "@/lib/contracts/contract-pdf";
 import {
+  etiquetaDocCorta,
   hojaVidaFormToJson,
   type HojaVidaFormData,
 } from "@/lib/contracts/hoja-vida-schema";
+import type { FrecuenciaPago } from "@/lib/pipeline/types";
 
 const BUCKET = "contract-documents";
+
+function buildContratoDataFromStored(
+  stored: Record<string, unknown>,
+  compra: CompraContratoInput | null,
+): ContratoData {
+  const freq = (compra?.frecuencia_pago ??
+    stored.frecuencia_pago ??
+    "diario") as FrecuenciaPago;
+  const comercial = buildContratoComercial(
+    compra ?? {
+      modelo: String(stored.moto_modelo ?? ""),
+      color: String(stored.moto_color ?? ""),
+      placa: String(stored.moto_placa ?? ""),
+      chasis: String(stored.moto_chasis ?? ""),
+      referencia: null,
+      frecuencia_pago: freq,
+      cuota_inicial_monto: Number(stored.cuota_inicial ?? 0),
+      monto_cuota_periodo: Number(stored.valor_cuota ?? 0),
+    },
+  );
+
+  const motoEstado = String(stored.moto_estado ?? "").trim().toLowerCase();
+  if (motoEstado === "usada" || motoEstado === "segunda") {
+    comercial.estado = "Usada";
+  }
+
+  return {
+    nombreContratante: String(stored.nombre_contratante ?? ""),
+    cedulaContratante: String(stored.cedula_contratante ?? ""),
+    tipoDocContratante: etiquetaDocCorta(
+      String(stored.tipo_doc_contratante ?? stored.tipo_documento_contratante ?? ""),
+    ),
+    celularContratante: String(stored.celular_contratante ?? ""),
+    direccionNotificaciones: String(stored.direccion_notificaciones ?? ""),
+    ciudadContratante: String(stored.ciudad_contratante ?? ""),
+    departamentoContratante: String(stored.departamento_contratante ?? ""),
+    fechaFirmaDia: String(stored.fecha_firma_dia ?? ""),
+    fechaFirmaMes: String(stored.fecha_firma_mes ?? ""),
+    fechaFirmaAnio: String(stored.fecha_firma_anio ?? ""),
+    ...comercial,
+  };
+}
 
 /** Regenera PDFs de un contrato ya firmado (misma firma, datos actualizados). */
 export async function regenerateSignedContractPdfs(
@@ -44,7 +89,7 @@ export async function regenerateSignedContractPdfs(
   const contrato = buildContratoDataFromStored(
     {
       ...args.contratoData,
-      tipo_documento_contratante: args.hojaVida.tipo_identificacion,
+      tipo_doc_contratante: args.hojaVida.tipo_identificacion,
       celular_contratante: args.hojaVida.celular,
     },
     args.compra,
@@ -89,7 +134,7 @@ export async function regenerateSignedContractPdfs(
   ]);
   const uploadError = uploads.find((u) => u.error)?.error;
   if (uploadError) {
-    throw new Error(`No se pudo subir el PDF. ${uploadError.message}`);
+    throw new Error(`No se pudo subir el PDF regenerado. ${uploadError.message}`);
   }
 
   return { hojaVidaPdfPath, contratoPdfPath };

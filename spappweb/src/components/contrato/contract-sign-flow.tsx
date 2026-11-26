@@ -56,22 +56,23 @@ interface ContractSignFlowProps {
     direccion: string;
     departamento: string;
     ciudad: string;
-    tipoDocumento: string;
   };
   resumen: { nombre: string; documento: string; celular: string; correo: string };
   comercial: Omit<
     ContratoData,
     | "nombreContratante"
     | "cedulaContratante"
-    | "tipoDocumentoContratante"
+    | "tipoDocContratante"
+    | "celularContratante"
     | "direccionNotificaciones"
     | "ciudadContratante"
     | "departamentoContratante"
     | "fechaFirmaDia"
     | "fechaFirmaMes"
     | "fechaFirmaAnio"
-    | "celularContratante"
   >;
+  /** Etiqueta corta del doc (C.C., PPT, …) según hoja de vida */
+  tipoDocContratante?: string;
 }
 
 // Pasos: datos, encabezado, un paso por bloque de clausulas, confirmar, firmar.
@@ -87,6 +88,7 @@ export function ContractSignFlow({
   prefill,
   resumen,
   comercial,
+  tipoDocContratante = "C.C.",
 }: ContractSignFlowProps) {
   const [step, setStep] = useState(0);
   const [nombre, setNombre] = useState(prefill.nombre);
@@ -155,7 +157,7 @@ export function ContractSignFlow({
   const formData: ContratoData = {
     nombreContratante: nombre,
     cedulaContratante: cedula,
-    tipoDocumentoContratante: prefill.tipoDocumento || "C.C.",
+    tipoDocContratante,
     celularContratante: resumen.celular,
     direccionNotificaciones: direccion,
     ciudadContratante: ciudad,
@@ -250,15 +252,7 @@ export function ContractSignFlow({
 
   return (
     <div className="flex flex-col gap-6">
-      <FlowProgress
-        step={step + 1}
-        total={TOTAL_STEPS}
-        title={
-          comercial.esRenovacion
-            ? "Contrato de Renting de Renovación"
-            : "Contrato de Renting"
-        }
-      />
+      <FlowProgress step={step + 1} total={TOTAL_STEPS} title="Contrato de Renting" />
 
       {step === 0 && (
         <StepCard
@@ -350,12 +344,12 @@ export function ContractSignFlow({
         >
           <LegalBox title="Firma del contrato" body={renderFirma(formData)} />
           <FirmaParty
-            title="LA PROPIETARIA"
+            title="EL PROPIETARIO"
             sigSrc={`/${EMPRESA_PROPIETARIA.firmaFile}`}
             sigAlt={`Firma de ${EMPRESA_PROPIETARIA.representante}`}
             lines={[
               EMPRESA_PROPIETARIA.representante,
-              EMPRESA_PROPIETARIA.cedula,
+              `C.C. ${EMPRESA_PROPIETARIA.cedula}`,
               "Representante legal",
               EMPRESA_PROPIETARIA.razonSocial,
               `Nit: ${EMPRESA_PROPIETARIA.nit}`,
@@ -389,19 +383,12 @@ export function ContractSignFlow({
             ]}
           />
           <SummarySection
-            title={
-              comercial.esRenovacion
-                ? "Contrato de Renting de Renovación"
-                : "Contrato de Renting"
-            }
+            title="Contrato de Renting"
             lines={[
               `Contratante: ${nombre}`,
               `Cédula: ${cedula}`,
               `Dirección: ${direccion}`,
               `Ciudad: ${ciudad}, ${departamento}`,
-              ...(comercial.esRenovacion
-                ? [`Plazo: ${comercial.diasContrato} días (renovación)`]
-                : []),
             ]}
           />
           <div>

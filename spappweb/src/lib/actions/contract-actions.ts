@@ -7,17 +7,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   buildContratoComercial,
   colombiaDateParts,
-  condicionFromAdminData,
-  diasContratoFromAdminData,
-  esRenovacionFromAdminData,
   type ContratoData,
 } from "@/lib/contracts/contrato-renting-clausulas";
-import { documentoAbreviatura } from "@/lib/contracts/hoja-vida-schema";
 import type { FrecuenciaPago } from "@/lib/pipeline/types";
 import {
   generateContratoPdf,
   generateHojaVidaPdf,
 } from "@/lib/contracts/contract-pdf";
+import { etiquetaDocCorta } from "@/lib/contracts/hoja-vida-schema";
 
 const BUCKET = "contract-documents";
 
@@ -63,7 +60,7 @@ export async function signContract(input: z.infer<typeof signSchema>) {
   const { data: compra, error: compraError } = await supabase
     .from("user_moto_compra")
     .select(
-      "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, admin_data",
+      "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -74,14 +71,18 @@ export async function signContract(input: z.infer<typeof signSchema>) {
   }
 
   const fecha = colombiaDateParts();
-  const hojaRaw = (contract.hoja_vida_data as Record<string, unknown>) ?? {};
-  const tipoDoc = documentoAbreviatura(
-    hojaRaw.tipo_identificacion as string | null | undefined,
+  const hojaRaw = contract.hoja_vida_data as Record<string, unknown> | null;
+  const tipoDocContratante = etiquetaDocCorta(
+    typeof hojaRaw?.tipo_identificacion === "string"
+      ? hojaRaw.tipo_identificacion
+      : null,
   );
+  const celularContratante = String(hojaRaw?.celular ?? "").trim();
   const contratoData: ContratoData = {
     nombreContratante: parsed.nombre,
     cedulaContratante: parsed.cedula,
-    tipoDocumentoContratante: tipoDoc,
+    tipoDocContratante,
+    celularContratante,
     direccionNotificaciones: parsed.direccion,
     ciudadContratante: parsed.ciudad,
     departamentoContratante: parsed.departamento,
@@ -97,11 +98,7 @@ export async function signContract(input: z.infer<typeof signSchema>) {
       frecuencia_pago: compra.frecuencia_pago as FrecuenciaPago,
       cuota_inicial_monto: compra.cuota_inicial_monto as number,
       monto_cuota_periodo: compra.monto_cuota_periodo as number,
-      condicion: condicionFromAdminData(compra.admin_data),
-      diasContrato: diasContratoFromAdminData(compra.admin_data),
-      esRenovacion: esRenovacionFromAdminData(compra.admin_data),
     }),
-    celularContratante: String(hojaRaw.celular ?? ""),
   };
 
   const signatureBuffer = Buffer.from(
@@ -122,7 +119,6 @@ export async function signContract(input: z.infer<typeof signSchema>) {
         cuotaInicial: contratoData.cuotaInicial,
         valorCuota: contratoData.valorCuota,
         frecuenciaPago: contratoData.frecuenciaPago,
-        estado: contratoData.estado,
       },
     }),
     generateContratoPdf({
@@ -159,7 +155,8 @@ export async function signContract(input: z.infer<typeof signSchema>) {
       contrato_data: {
         nombre_contratante: parsed.nombre,
         cedula_contratante: parsed.cedula,
-        tipo_documento_contratante: hojaRaw.tipo_identificacion ?? "cc",
+        tipo_doc_contratante: tipoDocContratante,
+        celular_contratante: celularContratante,
         direccion_notificaciones: parsed.direccion,
         ciudad_contratante: parsed.ciudad,
         departamento_contratante: parsed.departamento,
@@ -175,10 +172,6 @@ export async function signContract(input: z.infer<typeof signSchema>) {
         cuota_inicial: compra.cuota_inicial_monto,
         valor_cuota: compra.monto_cuota_periodo,
         total_contrato: contratoData.totalContrato,
-        celular_contratante: String(hojaRaw.celular ?? ""),
-        moto_estado: contratoData.estado,
-        dias_contrato: contratoData.diasContrato,
-        es_renovacion: contratoData.esRenovacion,
       },
       signature_path: signaturePath,
       hoja_vida_pdf_path: hojaVidaPath,
@@ -205,6 +198,7 @@ export async function signContract(input: z.infer<typeof signSchema>) {
   });
 
   revalidatePath("/inbox");
+  revalidatePath("/clientes");
   revalidatePath(`/clientes/${userId}`);
   return { ok: true };
 }

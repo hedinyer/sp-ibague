@@ -42,10 +42,10 @@ async function main() {
       ...comercial,
       nombreContratante: "JUAN CARLOS EJEMPLO",
       cedulaContratante: "1.234.567.890",
-      tipoDocumentoContratante: "C.C.",
+      tipoDocContratante: "C.C.",
       direccionNotificaciones: "Calle 45 #12-34, barrio Centro",
-      ciudadContratante: "Bucaramanga",
-      departamentoContratante: "Santander",
+      ciudadContratante: "Ibagué",
+      departamentoContratante: "Tolima",
       fechaFirmaDia: fecha.dia,
       fechaFirmaMes: fecha.mes,
       fechaFirmaAnio: fecha.anio,
@@ -54,7 +54,7 @@ async function main() {
     signatureDataUrl: blankSig,
   });
 
-  const out = path.join(process.cwd(), "preview-contrato-pinilla.pdf");
+  const out = path.join(process.cwd(), "preview-contrato-ibague.pdf");
   await writeFile(out, buf);
   console.log("OK", out, buf.length, "bytes");
 }

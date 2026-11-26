@@ -1,5 +1,6 @@
 /**
- * Regenera PDFs de contratos firmados (teléfono al final + estado nueva/usada).
+ * Regenera PDFs de contratos firmados con la plantilla actual de Ibagué
+ * (texto Girardot + ciudad Ibagué; quincenal = 52).
  * Run: npx tsx scripts/regenerate-signed-contratos.ts
  */
 import Module from "node:module";
@@ -18,25 +19,11 @@ async function main() {
   const { regenerateSignedContractPdfs } = await import(
     "../src/lib/contracts/regenerate-signed-pdfs"
   );
-  const {
-    condicionFromAdminData,
-    diasContratoFromAdminData,
-    esRenovacionFromAdminData,
-    buildContratoDataFromStored,
-  } = await import("../src/lib/contracts/contrato-renting-clausulas");
+  const { buildContratoComercial } = await import(
+    "../src/lib/contracts/contrato-renting-clausulas"
+  );
 
   const supabase = createAdminClient();
-
-  const { error: cristianError } = await supabase
-    .from("user_moto_compra")
-    .update({
-      admin_data: {
-        cobra_cuota_adelantada: false,
-        condicion: "segunda_mano",
-      },
-    })
-    .eq("user_id", 12);
-  if (cristianError) throw new Error(cristianError.message);
 
   const { data: contracts, error } = await supabase
     .from("digital_contracts")
@@ -47,8 +34,14 @@ async function main() {
     .not("signature_path", "is", null);
 
   if (error) throw new Error(error.message);
+  if (!contracts?.length) {
+    console.log("No hay contratos firmados.");
+    return;
+  }
 
-  for (const row of contracts ?? []) {
+  console.log(`Regenerando ${contracts.length} contrato(s)…`);
+
+  for (const row of contracts) {
     const signaturePath = row.signature_path as string;
     const userId = row.user_id as number;
     const hojaVida = parseHojaVidaForm(
@@ -57,7 +50,7 @@ async function main() {
     const { data: compra } = await supabase
       .from("user_moto_compra")
       .select(
-        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, admin_data",
+        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
       )
       .eq("user_id", userId)
       .maybeSingle();
@@ -77,15 +70,41 @@ async function main() {
               | "mensual",
             cuota_inicial_monto: compra.cuota_inicial_monto as number,
             monto_cuota_periodo: compra.monto_cuota_periodo as number,
-            condicion: condicionFromAdminData(compra.admin_data),
-            diasContrato: diasContratoFromAdminData(compra.admin_data),
-            esRenovacion: esRenovacionFromAdminData(compra.admin_data),
           }
         : null;
 
-    const contratoData = {
-      ...((row.contrato_data as Record<string, unknown>) ?? {}),
+    const comercial = compraInput ? buildContratoComercial(compraInput) : null;
+    const prev = (row.contrato_data as Record<string, unknown>) ?? {};
+
+    const contratoData: Record<string, unknown> = {
+      ...prev,
       celular_contratante: hojaVida.celular,
+      ...(comercial
+        ? {
+            total_contrato: comercial.totalContrato,
+            forma_pago_saldo: comercial.formaPagoSaldo,
+            medios_pago: comercial.mediosPago,
+            duracion_texto: comercial.duracionTexto,
+            valor_cuota: compraInput!.monto_cuota_periodo,
+            cuota_inicial: compraInput!.cuota_inicial_monto,
+            frecuencia_pago: compraInput!.frecuencia_pago,
+            moto_modelo: comercial.modelo,
+            moto_color: comercial.color,
+            moto_placa: comercial.placa,
+            moto_chasis: comercial.chasis,
+            moto_estado: comercial.estado,
+            // quincenal Ibagué = 52 (semanas); limpia override viejo de 24
+            num_periodos:
+              compraInput!.frecuencia_pago === "quincenal"
+                ? 52
+                : compraInput!.frecuencia_pago === "semanal"
+                  ? 52
+                  : compraInput!.frecuencia_pago === "mensual"
+                    ? 12
+                    : 365,
+            dias_contrato: null,
+          }
+        : {}),
     };
 
     const paths = await regenerateSignedContractPdfs(supabase, {
@@ -99,15 +118,10 @@ async function main() {
       compra: compraInput,
     });
 
-    const rebuilt = buildContratoDataFromStored(contratoData, compraInput);
     const { error: updateError } = await supabase
       .from("digital_contracts")
       .update({
-        contrato_data: {
-          ...contratoData,
-          moto_estado: rebuilt.estado,
-          celular_contratante: hojaVida.celular,
-        },
+        contrato_data: contratoData,
         hoja_vida_pdf_path: paths.hojaVidaPdfPath,
         contrato_pdf_path: paths.contratoPdfPath,
         updated_at: new Date().toISOString(),
@@ -116,7 +130,10 @@ async function main() {
     if (updateError) throw new Error(updateError.message);
 
     console.log(
-      `OK user ${userId} ${hojaVida.nombre_completo} · ${rebuilt.estado} · ${hojaVida.celular}`,
+      `OK user ${userId} ${hojaVida.nombre_completo}` +
+        (comercial
+          ? ` · ${compraInput!.frecuencia_pago} · ${comercial.totalContrato} · ${comercial.formaPagoSaldo.slice(0, 80)}…`
+          : ""),
     );
   }
 }

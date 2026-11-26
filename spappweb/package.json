@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "check:hoja-vida": "node --experimental-strip-types src/lib/contracts/hoja-vida.check.ts",
-    "check:contrato": "node --experimental-strip-types src/lib/contracts/contrato.check.ts",
+    "check:contrato": "node --import ./scripts/ts-resolve-loader.mjs --experimental-strip-types src/lib/contracts/contrato.check.ts",
     "check:pipeline": "node --experimental-strip-types src/lib/pipeline/pipeline.check.ts",
     "check:mora": "node --experimental-strip-types src/lib/pipeline/mora-utils.check.ts",
     "check:multas": "node --experimental-strip-types src/lib/pipeline/multas.check.ts",

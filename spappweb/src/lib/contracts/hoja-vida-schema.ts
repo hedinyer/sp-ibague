@@ -162,6 +162,14 @@ export function documentoAbreviatura(
   }
 }
 
+/** Alias Girardot: acepta ya-abreviado (PPT) o código (ppt/cc). */
+export function etiquetaDocCorta(tipo: string | null | undefined): string {
+  if (!tipo) return "C.C.";
+  const t = tipo.trim();
+  if (t === "PPT" || t === "C.C." || t === "PV" || t === "CV") return t;
+  return documentoAbreviatura(t);
+}
+
 /** Campos personales del contrato que salen de la hoja de vida. */
 export function patchContratoDataFromHoja(
   contratoData: Record<string, unknown> | null | undefined,

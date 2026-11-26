@@ -149,16 +149,16 @@ function Footer() {
 const BERA_LOGO_FILE = "beralogo.jpg";
 
 function ContratoHeader({
-  pinillaLogo,
+  garridoLogo,
   beraLogo,
 }: {
-  pinillaLogo: { data: Buffer; format: "png" | "jpg" };
+  garridoLogo: { data: Buffer; format: "png" | "jpg" };
   beraLogo: { data: Buffer; format: "png" | "jpg" };
 }) {
   return (
     <View style={styles.headerBand} fixed>
       <View style={styles.headerLogos}>
-        <Image style={styles.headerLogo} src={pinillaLogo} />
+        <Image style={styles.headerLogo} src={garridoLogo} />
         <Image style={styles.headerLogo} src={beraLogo} />
       </View>
       <Text style={styles.headerBrand}>{EMPRESA_PROPIETARIA.razonSocial}</Text>
@@ -281,6 +281,7 @@ export async function generateHojaVidaPdf(args: {
 export async function generateContratoPdf(args: {
   contrato: ContratoData;
   signatureDataUrl: string;
+  titulo?: string;
 }): Promise<Buffer> {
   const { contrato } = args;
   const [logo, beraLogo, firmaProp] = await Promise.all([
@@ -293,19 +294,12 @@ export async function generateContratoPdf(args: {
   const doc = (
     <Document>
       <Page size="LETTER" style={styles.pageContrato}>
-        <ContratoHeader pinillaLogo={logo} beraLogo={beraLogo} />
+        <ContratoHeader garridoLogo={logo} beraLogo={beraLogo} />
         <Footer />
         <Text style={styles.titleContrato}>
-          {contrato.esRenovacion
-            ? "Contrato de Renting de Renovación"
-            : "Contrato de Renting"}
+          {args.titulo ?? "Contrato de Renting"}
         </Text>
         <Text style={styles.titleSub}>{e.razonSocial} · {e.ciudad}</Text>
-        {contrato.esRenovacion ? (
-          <Text style={styles.titleSub}>
-            Este es un contrato de renovación · {contrato.diasContrato} días
-          </Text>
-        ) : null}
         <Text style={styles.intro}>{renderIntro(contrato)}</Text>
         {blocks.map((block) => (
           <View key={block.title}>
@@ -324,11 +318,11 @@ export async function generateContratoPdf(args: {
         <Text style={styles.firmaIntro}>{renderFirma(contrato)}</Text>
         <View style={styles.firmaRow}>
           <FirmaCol
-            role="La propietaria"
+            role="El propietario"
             sigSrc={firmaProp}
             lines={[
               e.representante,
-              e.cedula,
+              `C.C. ${e.cedula}`,
               "Representante legal",
               e.razonSocial,
               `Nit: ${e.nit}`,
@@ -339,10 +333,7 @@ export async function generateContratoPdf(args: {
             sigSrc={args.signatureDataUrl}
             lines={[
               contrato.nombreContratante,
-              `${contrato.tipoDocumentoContratante || "C.C."} ${contrato.cedulaContratante}`,
-              contrato.celularContratante.trim()
-                ? `Celular: ${contrato.celularContratante.trim()}`
-                : "Celular: ________________",
+              `${contrato.tipoDocContratante || "C.C."} ${contrato.cedulaContratante}`,
             ]}
           />
         </View>
