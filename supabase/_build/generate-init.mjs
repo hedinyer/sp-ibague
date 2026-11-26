@@ -622,7 +622,7 @@ ON CONFLICT (serie) DO NOTHING;
 INSERT INTO public.garaje_parqueaderos (id, nombre, slug, activo, orden)
 OVERRIDING SYSTEM VALUE
 VALUES
-  (5, 'Bera Ibague', 'bera-ibague', true, 5),
+  (5, 'Bera Ibagué', 'bera-ibague', true, 5),
   (1, 'Bera Girardot', 'bera-girardot', true, 10),
   (2, 'Bogota calle 80', 'bogota-calle-80', true, 20),
   (3, 'Bogota Venecia', 'bogota-venecia', true, 30),

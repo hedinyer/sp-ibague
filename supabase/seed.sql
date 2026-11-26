@@ -21,12 +21,16 @@ ON CONFLICT (serie) DO NOTHING;
 
 INSERT INTO public.garaje_parqueaderos (id, nombre, slug, activo, orden)
 VALUES
-  (5, 'Bera Ibague', 'bera-ibague', true, 5),
+  (5, 'Bera Ibagué', 'bera-ibague', true, 5),
   (1, 'Bera Girardot', 'bera-girardot', true, 10),
   (2, 'Bogota calle 80', 'bogota-calle-80', true, 20),
   (3, 'Bogota Venecia', 'bogota-venecia', true, 30),
   (4, 'Bera av boyaca', 'bera-av-boyaca', true, 40)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  nombre = EXCLUDED.nombre,
+  slug = EXCLUDED.slug,
+  activo = EXCLUDED.activo,
+  orden = EXCLUDED.orden;
 SELECT setval('public.garaje_parqueaderos_id_seq', GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.garaje_parqueaderos), 1));
 
 INSERT INTO public.inventario_categorias (id, nombre, slug, activo, orden)
