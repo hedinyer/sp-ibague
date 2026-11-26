@@ -1,6 +1,6 @@
 /**
  * Regenera PDFs de contratos firmados con la plantilla actual de Ibagué
- * (texto Girardot + ciudad Ibagué; quincenal = 52).
+ * (texto Girardot + ciudad Ibagué; quincenal=24, mensual=12).
  * Run: npx tsx scripts/regenerate-signed-contratos.ts
  */
 import Module from "node:module";
@@ -93,10 +93,10 @@ async function main() {
             moto_placa: comercial.placa,
             moto_chasis: comercial.chasis,
             moto_estado: comercial.estado,
-            // quincenal Ibagué = 52 (semanas); limpia override viejo de 24
+            // quincenal=24, mensual=12, semanal=52, diario=365
             num_periodos:
               compraInput!.frecuencia_pago === "quincenal"
-                ? 52
+                ? 24
                 : compraInput!.frecuencia_pago === "semanal"
                   ? 52
                   : compraInput!.frecuencia_pago === "mensual"

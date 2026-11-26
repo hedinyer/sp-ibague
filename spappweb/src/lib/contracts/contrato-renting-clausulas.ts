@@ -19,6 +19,7 @@ export const EMPRESA_PROPIETARIA = {
     "Carrera 7A #29-10, Avenida Bavaria, barrio Magdalena, Ibagué, Tolima",
   nequi: "3007680703",
   daviviendaCuenta: "0550047600156104",
+  llave: "3170102020",
   marcaMoto: "BERA",
   logoFile: "logosolucionesgarrido.jpg",
   firmaFile: "firmanicolas.jpg",
@@ -80,8 +81,7 @@ export interface ClausulaBlock {
 const PERIODOS_ANUALES: Record<FrecuenciaPago, number> = {
   diario: 365,
   semanal: 52,
-  // ponytail: en Ibagué quincenal se cuenta como 52 (semanas), no 24 quincenas.
-  quincenal: 52,
+  quincenal: 24,
   mensual: 12,
 };
 
@@ -102,7 +102,7 @@ export function buildFormaPagoSaldoText(
 
 export function buildMediosPagoText(): string {
   const e = EMPRESA_PROPIETARIA;
-  return `Nequi ${e.nequi} a nombre de ${e.representante}, o en la cuenta de ahorros Davivienda No. ${e.daviviendaCuenta} de ${e.razonSocialCorto} (NIT ${e.nit}).`;
+  return `Nequi ${e.nequi} a nombre de ${e.representante}, por la llave ${e.llave}, o en la cuenta de ahorros Davivienda No. ${e.daviviendaCuenta} de ${e.razonSocialCorto} (NIT ${e.nit}).`;
 }
 
 export function totalContratoMonto(
@@ -429,8 +429,12 @@ export function contratoClausulasSelfCheck(): void {
     throw new Error("buildFormaPagoSaldoText semanal");
   }
   const saldoQui = buildFormaPagoSaldoText("quincenal", "$50.000");
-  if (!saldoQui.includes("52 cuotas quincenales")) {
-    throw new Error("buildFormaPagoSaldoText quincenal debe ser 52");
+  if (!saldoQui.includes("24 cuotas quincenales")) {
+    throw new Error("buildFormaPagoSaldoText quincenal debe ser 24");
+  }
+  const saldoMen = buildFormaPagoSaldoText("mensual", "$50.000");
+  if (!saldoMen.includes("12 cuotas mensuales")) {
+    throw new Error("buildFormaPagoSaldoText mensual debe ser 12");
   }
   const saldo6m = buildFormaPagoSaldoText("diario", "$30.000", 180);
   if (!saldo6m.includes("180 cuotas diarias")) {
@@ -446,6 +450,9 @@ export function contratoClausulasSelfCheck(): void {
   const medios = buildMediosPagoText();
   if (!medios.includes(EMPRESA_PROPIETARIA.nequi)) {
     throw new Error("buildMediosPagoText");
+  }
+  if (!medios.includes(EMPRESA_PROPIETARIA.llave)) {
+    throw new Error("buildMediosPagoText llave");
   }
   if (introTemplate.includes("Bucaramanga") || introTemplate.includes("Santander")) {
     throw new Error("intro debe decir Ibagué, Tolima");
