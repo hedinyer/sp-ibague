@@ -12,5 +12,5 @@ SET nombre = 'Bogota Venecia', slug = 'bogota-venecia', activo = true, orden = 3
 WHERE id = 3;
 
 UPDATE public.garaje_parqueaderos
-SET nombre = 'Bogota Engativa', slug = 'bogota-engativa', activo = true, orden = 40
+SET nombre = 'Bera av boyaca', slug = 'bera-av-boyaca', activo = true, orden = 40
 WHERE id = 4;

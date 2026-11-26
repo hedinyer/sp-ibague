@@ -622,10 +622,11 @@ ON CONFLICT (serie) DO NOTHING;
 INSERT INTO public.garaje_parqueaderos (id, nombre, slug, activo, orden)
 OVERRIDING SYSTEM VALUE
 VALUES
+  (5, 'Bera Ibague', 'bera-ibague', true, 5),
   (1, 'Bera Girardot', 'bera-girardot', true, 10),
   (2, 'Bogota calle 80', 'bogota-calle-80', true, 20),
   (3, 'Bogota Venecia', 'bogota-venecia', true, 30),
-  (4, 'Bogota Engativa', 'bogota-engativa', true, 40)
+  (4, 'Bera av boyaca', 'bera-av-boyaca', true, 40)
 ON CONFLICT (id) DO NOTHING;
 SELECT setval('public.garaje_parqueaderos_id_seq', GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.garaje_parqueaderos), 1));
 
