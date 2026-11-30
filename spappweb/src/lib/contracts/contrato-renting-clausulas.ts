@@ -169,12 +169,12 @@ export function totalContratoMonto(
   cuotaInicial: number,
   montoCuotaPeriodo: number,
   frecuencia: FrecuenciaPago,
-  montoVisita = 0,
+  /** @deprecated la visita no entra al total del renting; se ignora. */
+  _montoVisita = 0,
 ): number {
   const base = cuotaInicial + montoCuotaPeriodo * PERIODOS_ANUALES[frecuencia];
-  const visita = Math.max(0, Math.round(montoVisita));
   const cierre = montoCuotaCierreAnio(montoCuotaPeriodo, frecuencia);
-  return base + cierre + visita;
+  return base + cierre;
 }
 
 export function buildContratoComercial(compra: CompraContratoInput): Omit<
@@ -202,7 +202,6 @@ export function buildContratoComercial(compra: CompraContratoInput): Omit<
       compra.cuota_inicial_monto,
       compra.monto_cuota_periodo,
       compra.frecuencia_pago,
-      montoVisitaNum,
     ),
   );
   const motor = compra.serial_motor?.trim() || "N/A";
@@ -538,10 +537,9 @@ export function contratoClausulasSelfCheck(): void {
   ) {
     throw new Error("buildFormaPagoInicialText debe desglosar primer pago real");
   }
-  if (
-    totalContratoMonto(1_200_000, 420_000, "semanal", 50_000) !== 23_150_000
-  ) {
-    throw new Error("totalContratoMonto semanal + 1 día + visita");
+  if (totalContratoMonto(1_200_000, 420_000, "semanal", 50_000) !== 23_100_000) {
+    // visita NO entra al total: 1.2M + 52*420k + 60k = 23.100.000
+    throw new Error("totalContratoMonto semanal + 1 día (sin visita)");
   }
   if (totalContratoMonto(1_200_000, 630_000, "quincenal") !== 16_530_000) {
     // 1.2M + 24*630k + 210k = 16.530.000
