@@ -2,7 +2,8 @@
 
 Copia y pega el bloque de abajo en el agente del punto de venta (BGA, Bogotá, Girardot, etc.).
 
-Referencia ya hecha en **Ibagué** (`sp-ibague`, commit `5111c6f`).
+Referencia ya hecha en **Ibagué** (`sp-ibague`, commits `5111c6f` + `8ccb246`).
+Aplica a **cualquier modelo** (GBR, SBR, NKD, MILAN, …): la lógica mira frecuencia de pago, no el modelo.
 
 ---
 
