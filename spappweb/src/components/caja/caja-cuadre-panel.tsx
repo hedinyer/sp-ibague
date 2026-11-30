@@ -8,6 +8,7 @@ import {
   Lock,
   Printer,
   Unlock,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -32,6 +33,7 @@ import {
 } from "@/lib/caja/export-cuadre-excel";
 import { formatCop, formatDate } from "@/lib/utils/format";
 import { printCajaMovimientoReceipt } from "@/lib/printing/caja-movimiento-receipt";
+import { printOpenCashDrawer } from "@/lib/printing/open-cash-drawer";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -151,6 +153,7 @@ export function CajaCuadrePanel({
   const [cerrarOpen, setCerrarOpen] = useState(false);
   const [confirmAbrirOpen, setConfirmAbrirOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [drawerPending, startDrawerTransition] = useTransition();
 
   // Tras router.refresh() llega otra sesión del servidor: la adoptamos aquí
   // (sin useEffect) para no perder los cambios locales entre refrescos.
@@ -391,6 +394,47 @@ export function CajaCuadrePanel({
             ) : (
               <CuadreEfectivo sesion={sesion} />
             )}
+          </section>
+
+          <section
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-5"
+            aria-labelledby="caja-cajon-titulo"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3
+                  id="caja-cajon-titulo"
+                  className="text-base font-semibold text-foreground"
+                >
+                  Cajón e impresora
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground text-pretty">
+                  El cajón 3nStar va al puerto DK de la Epson (RJ11), no al PC.
+                  En el driver de la impresora activa “abrir cajón después de
+                  imprimir” y elige la TM-T20IV al imprimir.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 gap-2"
+                disabled={drawerPending}
+                onClick={() => {
+                  startDrawerTransition(async () => {
+                    try {
+                      await printOpenCashDrawer();
+                    } catch {
+                      toast.error(
+                        "No se pudo abrir la impresión. Elige la Epson TM-T20IV en el diálogo.",
+                      );
+                    }
+                  });
+                }}
+              >
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+                {drawerPending ? "Imprimiendo…" : "Abrir cajón"}
+              </Button>
+            </div>
           </section>
 
           {sesion ? (

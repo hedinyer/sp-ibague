@@ -9,7 +9,7 @@ export default async function CajaPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Caja"
-        description="El dinero del día. Para vender un producto y bajar el inventario, cobra en Vender."
+        description="El dinero del día. Recibos en Epson TM-T20IV; el cajón se abre al imprimir (RJ11 → puerto DK)."
       />
       <CajaCuadrePanel initialSesion={sesion} />
     </div>

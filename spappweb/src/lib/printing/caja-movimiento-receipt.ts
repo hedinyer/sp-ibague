@@ -85,7 +85,7 @@ export async function buildCajaMovimientoReceiptHtml(
 body {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 11px;
-  max-width: 72mm;
+  max-width: 80mm;
   margin: 8px auto;
   padding: 8px 6px;
   color: #111;
