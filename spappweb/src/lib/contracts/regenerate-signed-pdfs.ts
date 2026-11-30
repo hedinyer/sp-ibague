@@ -36,6 +36,11 @@ function buildContratoDataFromStored(
       frecuencia_pago: freq,
       cuota_inicial_monto: Number(stored.cuota_inicial ?? 0),
       monto_cuota_periodo: Number(stored.valor_cuota ?? 0),
+      monto_visita_monto: Number(stored.monto_visita ?? 0),
+      monto_cuota_adelantada: Number(stored.monto_cuota_adelantada ?? 0),
+      serial_motor: stored.serial_motor
+        ? String(stored.serial_motor)
+        : null,
     },
   );
 
@@ -107,6 +112,7 @@ export async function regenerateSignedContractPdfs(
         referencia: contrato.referencia,
         modelo: contrato.modelo,
         cuotaInicial: contrato.cuotaInicial,
+        montoVisita: contrato.montoVisita,
         valorCuota: contrato.valorCuota,
         frecuenciaPago: contrato.frecuenciaPago,
         estado: contrato.estado,

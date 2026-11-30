@@ -74,7 +74,7 @@ export default async function ContratoPage({
   let { data: compra } = await supabase
     .from("user_moto_compra")
     .select(
-      "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
+      "modelo, color, placa, chasis, serial_motor, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, monto_visita_monto, monto_cuota_adelantada",
     )
     .eq("digital_contract_id", contractId)
     .maybeSingle();
@@ -83,7 +83,7 @@ export default async function ContratoPage({
     const { data: byUser } = await supabase
       .from("user_moto_compra")
       .select(
-        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
+        "modelo, color, placa, chasis, serial_motor, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, monto_visita_monto, monto_cuota_adelantada",
       )
       .eq("user_id", contract.user_id)
       .maybeSingle();
@@ -143,6 +143,9 @@ export default async function ContratoPage({
         frecuencia_pago: compra.frecuencia_pago as FrecuenciaPago,
         cuota_inicial_monto: compra.cuota_inicial_monto as number,
         monto_cuota_periodo: compra.monto_cuota_periodo as number,
+        monto_visita_monto: Number(compra.monto_visita_monto ?? 0),
+        monto_cuota_adelantada: Number(compra.monto_cuota_adelantada ?? 0),
+        serial_motor: (compra.serial_motor as string | null) ?? null,
       })}
     />
   );

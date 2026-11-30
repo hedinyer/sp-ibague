@@ -50,7 +50,7 @@ async function main() {
     const { data: compra } = await supabase
       .from("user_moto_compra")
       .select(
-        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
+        "modelo, color, placa, chasis, serial_motor, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, monto_visita_monto, monto_cuota_adelantada",
       )
       .eq("user_id", userId)
       .maybeSingle();
@@ -70,6 +70,11 @@ async function main() {
               | "mensual",
             cuota_inicial_monto: compra.cuota_inicial_monto as number,
             monto_cuota_periodo: compra.monto_cuota_periodo as number,
+            monto_visita_monto: Number(compra.monto_visita_monto ?? 0),
+            monto_cuota_adelantada: Number(
+              compra.monto_cuota_adelantada ?? 0,
+            ),
+            serial_motor: (compra.serial_motor as string | null) ?? null,
           }
         : null;
 
@@ -82,11 +87,15 @@ async function main() {
       ...(comercial
         ? {
             total_contrato: comercial.totalContrato,
+            forma_pago_inicial: comercial.formaPagoInicial,
             forma_pago_saldo: comercial.formaPagoSaldo,
             medios_pago: comercial.mediosPago,
             duracion_texto: comercial.duracionTexto,
             valor_cuota: compraInput!.monto_cuota_periodo,
             cuota_inicial: compraInput!.cuota_inicial_monto,
+            monto_visita: compraInput!.monto_visita_monto ?? 0,
+            monto_cuota_adelantada: compraInput!.monto_cuota_adelantada ?? 0,
+            serial_motor: compraInput!.serial_motor ?? null,
             frecuencia_pago: compraInput!.frecuencia_pago,
             moto_modelo: comercial.modelo,
             moto_color: comercial.color,

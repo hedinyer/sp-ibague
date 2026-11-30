@@ -60,7 +60,7 @@ export async function signContract(input: z.infer<typeof signSchema>) {
   const { data: compra, error: compraError } = await supabase
     .from("user_moto_compra")
     .select(
-      "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
+      "modelo, color, placa, chasis, serial_motor, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, monto_visita_monto, monto_cuota_adelantada",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -98,6 +98,9 @@ export async function signContract(input: z.infer<typeof signSchema>) {
       frecuencia_pago: compra.frecuencia_pago as FrecuenciaPago,
       cuota_inicial_monto: compra.cuota_inicial_monto as number,
       monto_cuota_periodo: compra.monto_cuota_periodo as number,
+      monto_visita_monto: Number(compra.monto_visita_monto ?? 0),
+      monto_cuota_adelantada: Number(compra.monto_cuota_adelantada ?? 0),
+      serial_motor: (compra.serial_motor as string | null) ?? null,
     }),
   };
 
@@ -117,6 +120,7 @@ export async function signContract(input: z.infer<typeof signSchema>) {
         referencia: (compra.referencia as string | null) ?? "—",
         modelo: compra.modelo as string,
         cuotaInicial: contratoData.cuotaInicial,
+        montoVisita: contratoData.montoVisita,
         valorCuota: contratoData.valorCuota,
         frecuenciaPago: contratoData.frecuenciaPago,
       },
@@ -171,7 +175,11 @@ export async function signContract(input: z.infer<typeof signSchema>) {
         frecuencia_pago: compra.frecuencia_pago,
         cuota_inicial: compra.cuota_inicial_monto,
         valor_cuota: compra.monto_cuota_periodo,
+        monto_visita: Number(compra.monto_visita_monto ?? 0),
+        monto_cuota_adelantada: Number(compra.monto_cuota_adelantada ?? 0),
+        serial_motor: (compra.serial_motor as string | null) ?? null,
         total_contrato: contratoData.totalContrato,
+        forma_pago_inicial: contratoData.formaPagoInicial,
       },
       signature_path: signaturePath,
       hoja_vida_pdf_path: hojaVidaPath,

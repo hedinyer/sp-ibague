@@ -60,7 +60,7 @@ async function main() {
     const { data: compra } = await supabase
       .from("user_moto_compra")
       .select(
-        "modelo, color, placa, chasis, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo",
+        "modelo, color, placa, chasis, serial_motor, referencia, frecuencia_pago, cuota_inicial_monto, monto_cuota_periodo, monto_visita_monto, monto_cuota_adelantada",
       )
       .eq("user_id", userId)
       .maybeSingle();
@@ -80,6 +80,11 @@ async function main() {
               | "mensual",
             cuota_inicial_monto: compra.cuota_inicial_monto as number,
             monto_cuota_periodo: compra.monto_cuota_periodo as number,
+            monto_visita_monto: Number(compra.monto_visita_monto ?? 0),
+            monto_cuota_adelantada: Number(
+              compra.monto_cuota_adelantada ?? 0,
+            ),
+            serial_motor: (compra.serial_motor as string | null) ?? null,
           }
         : null;
 

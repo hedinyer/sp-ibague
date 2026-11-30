@@ -5,6 +5,10 @@
 
 import type { FrecuenciaPago } from "../pipeline/types";
 import { FRECUENCIA_LABELS } from "../pipeline/types";
+import {
+  cierreAnioConfig,
+  montoCuotaCierreAnio,
+} from "../payments/ensure-quincenal-cierre-5dias";
 import { formatCop } from "../utils/format-cop";
 
 export const EMPRESA_PROPIETARIA = {
@@ -49,9 +53,13 @@ export interface ContratoData {
   color: string;
   referencia: string;
   cuotaInicial: string;
+  /** Visita domiciliaria formateada (COP); "$ 0" si no aplica. */
+  montoVisita: string;
   valorCuota: string;
   frecuenciaPago: string;
   totalContrato: string;
+  /** Párrafo completo del primer pago (inicial + adelantada + visita). */
+  formaPagoInicial: string;
   formaPagoSaldo: string;
   mediosPago: string;
   /** Texto legal de la cláusula de duración, p.ej. "doce (12) meses". */
@@ -67,6 +75,11 @@ export interface CompraContratoInput {
   frecuencia_pago: FrecuenciaPago;
   cuota_inicial_monto: number;
   monto_cuota_periodo: number;
+  /** Visita domiciliaria cobrada en el primer pago. */
+  monto_visita_monto?: number | null;
+  /** Primera cuota del talonario cobrada junto con la inicial. */
+  monto_cuota_adelantada?: number | null;
+  serial_motor?: string | null;
 }
 
 export interface Clausula {
@@ -93,17 +106,58 @@ const CUOTA_ADJETIVO: Record<FrecuenciaPago, string> = {
   mensual: "mensuales",
 };
 
+function textoDiasCierreAnio(
+  frecuencia: FrecuenciaPago,
+  numPeriodos: number,
+): string {
+  const cfg = cierreAnioConfig(frecuencia);
+  if (!cfg || cfg.diasCierre <= 0 || numPeriodos !== PERIODOS_ANUALES[frecuencia]) {
+    return "";
+  }
+  if (cfg.diasCierre === 1) return " más un (1) día";
+  if (cfg.diasCierre === 5) return " más cinco (5) días";
+  return ` más ${cfg.diasCierre} días`;
+}
+
 export function buildFormaPagoSaldoText(
   frecuencia: FrecuenciaPago,
   valorCuota: string,
   numPeriodos = PERIODOS_ANUALES[frecuencia],
+  cobraCuotaAdelantada = false,
 ): string {
-  // ponytail: quincenal 24×15=360 + cuota final de 5 días en talonario (365).
-  const diasExtra =
-    frecuencia === "quincenal" && numPeriodos === PERIODOS_ANUALES.quincenal
-      ? " más cinco (5) días"
-      : "";
-  return `El saldo restante será cancelado directamente por EL CONTRATANTE a favor de EL PROPIETARIO en ${numPeriodos} cuotas ${CUOTA_ADJETIVO[frecuencia]} de ${valorCuota} M/cte.${diasExtra}`;
+  // Completa 365: semanal +1, quincenal/mensual +5 (mismo criterio del talonario).
+  const diasExtra = textoDiasCierreAnio(frecuencia, numPeriodos);
+  const adelantadaNota = cobraCuotaAdelantada
+    ? ", de las cuales la primera se cancela junto con el primer pago al momento de la entrega"
+    : "";
+  return `El saldo restante será cancelado directamente por EL CONTRATANTE a favor de EL PROPIETARIO en ${numPeriodos} cuotas ${CUOTA_ADJETIVO[frecuencia]} de ${valorCuota} M/cte.${diasExtra}${adelantadaNota}`;
+}
+
+/** Desglose real del primer pago: inicial + adelantada + visita. */
+export function buildFormaPagoInicialText(args: {
+  cuotaInicial: number;
+  montoCuotaAdelantada?: number | null;
+  montoVisita?: number | null;
+}): string {
+  const inicial = Math.max(0, Math.round(args.cuotaInicial));
+  const adelantada = Math.max(0, Math.round(args.montoCuotaAdelantada ?? 0));
+  const visita = Math.max(0, Math.round(args.montoVisita ?? 0));
+  const total = inicial + adelantada + visita;
+  const parts: string[] = [`cuota inicial de ${formatCop(inicial)}`];
+  if (adelantada > 0) {
+    parts.push(`cuota adelantada de ${formatCop(adelantada)}`);
+  }
+  if (visita > 0) {
+    parts.push(`visita domiciliaria de ${formatCop(visita)}`);
+  }
+  if (parts.length === 1) {
+    return `Un primer pago equivalente a la suma de ${formatCop(total)} M/cte., pagadero al momento de la entrega de la motocicleta a favor de EL CONTRATANTE.`;
+  }
+  const detalle =
+    parts.length === 2
+      ? `${parts[0]} y ${parts[1]}`
+      : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`;
+  return `Un primer pago equivalente a la suma de ${formatCop(total)} M/cte. (${detalle}), pagadero al momento de la entrega de la motocicleta a favor de EL CONTRATANTE.`;
 }
 
 export function buildMediosPagoText(): string {
@@ -115,13 +169,12 @@ export function totalContratoMonto(
   cuotaInicial: number,
   montoCuotaPeriodo: number,
   frecuencia: FrecuenciaPago,
+  montoVisita = 0,
 ): number {
   const base = cuotaInicial + montoCuotaPeriodo * PERIODOS_ANUALES[frecuencia];
-  // Quincenal: suma la cuota final de 5 días del talonario.
-  if (frecuencia === "quincenal") {
-    return base + Math.max(1, Math.round((montoCuotaPeriodo * 5) / 15));
-  }
-  return base;
+  const visita = Math.max(0, Math.round(montoVisita));
+  const cierre = montoCuotaCierreAnio(montoCuotaPeriodo, frecuencia);
+  return base + cierre + visita;
 }
 
 export function buildContratoComercial(compra: CompraContratoInput): Omit<
@@ -139,28 +192,46 @@ export function buildContratoComercial(compra: CompraContratoInput): Omit<
 > {
   const valorCuota = formatCop(compra.monto_cuota_periodo);
   const cuotaInicial = formatCop(compra.cuota_inicial_monto);
+  const montoVisitaNum = Math.max(0, Math.round(compra.monto_visita_monto ?? 0));
+  const montoAdelantadaNum = Math.max(
+    0,
+    Math.round(compra.monto_cuota_adelantada ?? 0),
+  );
   const total = formatCop(
     totalContratoMonto(
       compra.cuota_inicial_monto,
       compra.monto_cuota_periodo,
       compra.frecuencia_pago,
+      montoVisitaNum,
     ),
   );
+  const motor = compra.serial_motor?.trim() || "N/A";
   return {
     marca: EMPRESA_PROPIETARIA.marcaMoto,
     modelo: compra.modelo,
     linea: compra.modelo,
     estado: "Nueva",
     chasis: compra.chasis,
-    motor: "N/A",
+    motor,
     placa: compra.placa,
     color: compra.color,
     referencia: compra.referencia?.trim() || "—",
     cuotaInicial,
+    montoVisita: formatCop(montoVisitaNum),
     valorCuota,
     frecuenciaPago: FRECUENCIA_LABELS[compra.frecuencia_pago],
     totalContrato: total,
-    formaPagoSaldo: buildFormaPagoSaldoText(compra.frecuencia_pago, valorCuota),
+    formaPagoInicial: buildFormaPagoInicialText({
+      cuotaInicial: compra.cuota_inicial_monto,
+      montoCuotaAdelantada: montoAdelantadaNum,
+      montoVisita: montoVisitaNum,
+    }),
+    formaPagoSaldo: buildFormaPagoSaldoText(
+      compra.frecuencia_pago,
+      valorCuota,
+      undefined,
+      montoAdelantadaNum > 0,
+    ),
     mediosPago: buildMediosPagoText(),
     duracionTexto: "doce (12) meses",
   };
@@ -195,7 +266,7 @@ export const blocks: ClausulaBlock[] = [
       {
         titulo: "CUARTA",
         texto:
-          "El precio por el uso del bien objeto del presente contrato es por la suma total de [TOTAL_CONTRATO] M/cte., los cuales tendrán la siguiente forma de pago.\n\nPARÁGRAFO PRIMERO — FORMA DE PAGO: Un primer pago equivalente a la suma de [CUOTA_INICIAL] M/cte., pagadero al momento de la entrega de la motocicleta a favor de EL CONTRATANTE.\n\n[FORMA_PAGO_SALDO]\n\nPARÁGRAFO SEGUNDO: Las cuotas descritas en la presente cláusula deberán entregarse en efectivo a favor de EL PROPIETARIO, a las 5:00 p.m. de cada día, empezando a partir del día siguiente de la suscripción del presente contrato.\n\nEn caso de imposibilidad de parte del CONTRATANTE o del PROPIETARIO, se podrán consignar así: [MEDIOS_PAGO]",
+          "El precio por el uso del bien objeto del presente contrato es por la suma total de [TOTAL_CONTRATO] M/cte., los cuales tendrán la siguiente forma de pago.\n\nPARÁGRAFO PRIMERO — FORMA DE PAGO: [FORMA_PAGO_INICIAL]\n\n[FORMA_PAGO_SALDO]\n\nPARÁGRAFO SEGUNDO: Las cuotas descritas en la presente cláusula deberán entregarse en efectivo a favor de EL PROPIETARIO, a las 5:00 p.m. de la fecha de vencimiento de cada cuota, empezando a partir del día siguiente de la suscripción del presente contrato.\n\nEn caso de imposibilidad de parte del CONTRATANTE o del PROPIETARIO, se podrán consignar así: [MEDIOS_PAGO]",
       },
     ],
   },
@@ -368,6 +439,7 @@ function applyComercialPlaceholders(text: string, form: ContratoData): string {
     .replaceAll("[REFERENCIA]", form.referencia)
     .replaceAll("[TOTAL_CONTRATO]", form.totalContrato)
     .replaceAll("[CUOTA_INICIAL]", form.cuotaInicial)
+    .replaceAll("[FORMA_PAGO_INICIAL]", form.formaPagoInicial)
     .replaceAll("[FORMA_PAGO_SALDO]", form.formaPagoSaldo)
     .replaceAll("[MEDIOS_PAGO]", form.mediosPago)
     .replaceAll("[VALOR_CUOTA]", form.valorCuota)
@@ -436,8 +508,47 @@ export function colombiaDateParts(): {
 /** ponytail: runnable self-check — node -e "require('./...')" or import in dev */
 export function contratoClausulasSelfCheck(): void {
   const saldo = buildFormaPagoSaldoText("semanal", "$50.000");
-  if (!saldo.includes("52 cuotas semanales")) {
-    throw new Error("buildFormaPagoSaldoText semanal");
+  if (
+    !saldo.includes("52 cuotas semanales") ||
+    !saldo.includes("más un (1) día")
+  ) {
+    throw new Error("buildFormaPagoSaldoText semanal debe ser 52 + 1 día");
+  }
+  const saldoAdel = buildFormaPagoSaldoText("semanal", "$50.000", undefined, true);
+  if (!saldoAdel.includes("primera se cancela junto con el primer pago")) {
+    throw new Error("buildFormaPagoSaldoText debe aclarar cuota adelantada");
+  }
+  const inicialSolo = buildFormaPagoInicialText({ cuotaInicial: 1_200_000 });
+  if (
+    !inicialSolo.includes("1.200.000") ||
+    inicialSolo.includes("visita") ||
+    inicialSolo.includes("adelantada")
+  ) {
+    throw new Error("buildFormaPagoInicialText solo inicial");
+  }
+  const inicialFull = buildFormaPagoInicialText({
+    cuotaInicial: 1_200_000,
+    montoCuotaAdelantada: 420_000,
+    montoVisita: 50_000,
+  });
+  if (
+    !inicialFull.includes("1.670.000") ||
+    !inicialFull.includes("cuota adelantada") ||
+    !inicialFull.includes("visita domiciliaria")
+  ) {
+    throw new Error("buildFormaPagoInicialText debe desglosar primer pago real");
+  }
+  if (
+    totalContratoMonto(1_200_000, 420_000, "semanal", 50_000) !== 23_150_000
+  ) {
+    throw new Error("totalContratoMonto semanal + 1 día + visita");
+  }
+  if (totalContratoMonto(1_200_000, 630_000, "quincenal") !== 16_530_000) {
+    // 1.2M + 24*630k + 210k = 16.530.000
+    throw new Error("totalContratoMonto quincenal + 5 días");
+  }
+  if (!blocks.some((b) => b.clausulas.some((c) => c.texto.includes("[FORMA_PAGO_INICIAL]")))) {
+    throw new Error("cláusula cuarta debe usar [FORMA_PAGO_INICIAL]");
   }
   const saldoQui = buildFormaPagoSaldoText("quincenal", "$50.000");
   if (
@@ -447,8 +558,11 @@ export function contratoClausulasSelfCheck(): void {
     throw new Error("buildFormaPagoSaldoText quincenal debe ser 24 + 5 días");
   }
   const saldoMen = buildFormaPagoSaldoText("mensual", "$50.000");
-  if (!saldoMen.includes("12 cuotas mensuales")) {
-    throw new Error("buildFormaPagoSaldoText mensual debe ser 12");
+  if (
+    !saldoMen.includes("12 cuotas mensuales") ||
+    !saldoMen.includes("más cinco (5) días")
+  ) {
+    throw new Error("buildFormaPagoSaldoText mensual debe ser 12 + 5 días");
   }
   const saldo6m = buildFormaPagoSaldoText("diario", "$30.000", 180);
   if (!saldo6m.includes("180 cuotas diarias")) {
@@ -498,9 +612,11 @@ export function contratoClausulasSelfCheck(): void {
     color: "x",
     referencia: "x",
     cuotaInicial: "$1",
+    montoVisita: "$0",
     valorCuota: "$1",
     frecuenciaPago: "Diario",
     totalContrato: "$1",
+    formaPagoInicial: "Un primer pago equivalente a la suma de $1 M/cte.",
     formaPagoSaldo: "x",
     mediosPago: "x",
     duracionTexto: "doce (12) meses",
