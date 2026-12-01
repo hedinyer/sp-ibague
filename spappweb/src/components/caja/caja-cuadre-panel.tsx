@@ -694,25 +694,24 @@ export function CajaCuadrePanel() {
               </section>
             ) : null}
 
-            {sesion.abierta ? (
-              <section
-                className="flex flex-col gap-3"
-                aria-labelledby="caja-egresos-titulo"
-              >
-                <div>
-                  <h3
-                    id="caja-egresos-titulo"
-                    className="text-base font-semibold text-foreground"
-                  >
-                    Otros egresos
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Gastos registrados fuera del cuadre manual.
-                  </p>
-                </div>
-                <CajaPagosPanel sesion={sesion} onUpdated={setSesion} />
-              </section>
-            ) : null}
+            <section
+              className="flex flex-col gap-3"
+              aria-labelledby="caja-egresos-titulo"
+            >
+              <div>
+                <h3
+                  id="caja-egresos-titulo"
+                  className="text-base font-semibold text-foreground"
+                >
+                  Otros egresos
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Gastos del día (compras, proveedores). Se descuentan del
+                  efectivo.
+                </p>
+              </div>
+              <CajaPagosPanel sesion={sesion} onUpdated={setSesion} />
+            </section>
 
             <section
               className="flex flex-col gap-2"

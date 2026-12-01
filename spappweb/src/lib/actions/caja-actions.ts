@@ -511,12 +511,9 @@ async function fetchSesionData(
     .filter((m) => m.tipo === "salida")
     .reduce((sum, m) => sum + m.monto, 0);
 
-  const egresosRows = (egresosRes.data ?? []).filter((e) => {
-    if (!filtroPunto) return true;
-    return isCajaPuntoUserId(
-      e.created_by != null ? Number(e.created_by) : null,
-    );
-  });
+  // Egresos van atados a la sesión de caja: siempre entran al cuadre del
+  // cajón. El filtro de punto solo aplica a cobros (ventas/pagos).
+  const egresosRows = egresosRes.data ?? [];
 
   const fueraDeCaja: CajaDetalleLinea[] = filtroPunto
     ? []
