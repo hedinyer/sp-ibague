@@ -1,7 +1,6 @@
 ﻿import { VentaShell } from "@/components/venta/venta-shell";
-import { getCajaSesionHoy } from "@/lib/actions/caja-actions";
+import { getCajaAbiertaHoy } from "@/lib/actions/caja-actions";
 import { cargarCotizacionEnVenta } from "@/lib/actions/cotizacion-venta-actions";
-import type { VentaCotizacionCargada } from "@/lib/cotizacion/carrito-venta";
 
 export default async function VentaPage({
   searchParams,
@@ -10,11 +9,10 @@ export default async function VentaPage({
 }) {
   const { cotizacion } = await searchParams;
 
-  let cotizacionCargada: VentaCotizacionCargada | null = null;
   let avisoCotizacion: string | null = null;
 
-  const [sesion, cargada] = await Promise.all([
-    getCajaSesionHoy().catch(() => null),
+  const [cajaAbierta, cotizacionCargada] = await Promise.all([
+    getCajaAbiertaHoy().catch(() => false),
     cotizacion
       ? cargarCotizacionEnVenta(cotizacion).catch((err: unknown) => {
           avisoCotizacion =
@@ -25,12 +23,11 @@ export default async function VentaPage({
         })
       : Promise.resolve(null),
   ]);
-  cotizacionCargada = cargada;
 
   return (
     <div className="flex flex-col gap-6">
       <VentaShell
-        initialSesion={sesion}
+        cajaAbiertaInicial={cajaAbierta}
         cotizacion={cotizacionCargada}
         avisoCotizacion={avisoCotizacion}
       />

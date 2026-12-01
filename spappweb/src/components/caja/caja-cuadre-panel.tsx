@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import {
   abrirCaja,
   getCajaPuntoCuadreHoy,
+  getCajaSesionHoy,
   registrarMovimientoCaja,
   type CajaMovimientoRow,
   type CajaSesionState,
@@ -23,6 +24,7 @@ import {
   CajaCerrarDialog,
   CuadreEfectivo,
 } from "@/components/caja/caja-cerrar-dialog";
+import { CajaHistorialPanel } from "@/components/caja/caja-historial-panel";
 import { CajaInformePanel } from "@/components/caja/caja-informe-panel";
 import { CajaPagosPanel } from "@/components/caja/caja-pagos-panel";
 import { CajaVisitasPanel } from "@/components/caja/caja-visitas-panel";
@@ -49,14 +51,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
-type CajaVista = "cuadre" | "visitas" | "movimientos";
+type CajaVista = "cuadre" | "visitas" | "movimientos" | "historial";
 
 const CAJA_VISTAS: { id: CajaVista; label: string }[] = [
   { id: "cuadre", label: "Cuadre" },
   { id: "visitas", label: "Visitas" },
   { id: "movimientos", label: "Movimientos" },
+  { id: "historial", label: "Historial" },
 ];
 
 function parseCopInput(raw: string): number | undefined {
@@ -135,13 +139,9 @@ function MovimientoRow({
   );
 }
 
-export function CajaCuadrePanel({
-  initialSesion,
-}: {
-  initialSesion: CajaSesionState | null;
-}) {
-  const [sesion, setSesion] = useState(initialSesion);
-  const [sesionFromServer, setSesionFromServer] = useState(initialSesion);
+export function CajaCuadrePanel() {
+  const [sesion, setSesion] = useState<CajaSesionState | null>(null);
+  const [cargando, setCargando] = useState(true);
   const [vista, setVista] = useState<CajaVista>("cuadre");
   const [excelPending, startExcelTransition] = useTransition();
   const [montoApertura, setMontoApertura] = useState("");
@@ -155,11 +155,38 @@ export function CajaCuadrePanel({
   const [pending, startTransition] = useTransition();
   const [drawerPending, startDrawerTransition] = useTransition();
 
-  // Tras router.refresh() llega otra sesión del servidor: la adoptamos aquí
-  // (sin useEffect) para no perder los cambios locales entre refrescos.
-  if (initialSesion !== sesionFromServer) {
-    setSesionFromServer(initialSesion);
-    setSesion(initialSesion);
+  // Shell-first: la sesión se carga en el cliente al montar (la página no
+  // bloquea soft-nav esperando el cuadre completo).
+  useEffect(() => {
+    let cancelled = false;
+    void getCajaSesionHoy()
+      .then((state) => {
+        if (!cancelled) setSesion(state);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          toast.error(
+            err instanceof Error ? err.message : "No se pudo cargar el cuadre.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCargando(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // El historial puede reabrir/editar la caja de hoy: al salir de esa vista
+  // se vuelve a leer la sesión para que el cuadre refleje el cambio.
+  function cambiarVista(next: CajaVista) {
+    if (vista === "historial" && next !== "historial") {
+      void getCajaSesionHoy()
+        .then(setSesion)
+        .catch(() => {});
+    }
+    setVista(next);
   }
 
   const montoAperturaNum = useMemo(
@@ -277,7 +304,7 @@ export function CajaCuadrePanel({
             <button
               key={id}
               type="button"
-              onClick={() => setVista(id)}
+              onClick={() => cambiarVista(id)}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "min-h-11 shrink-0 touch-manipulation rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors sm:flex-1",
@@ -292,7 +319,14 @@ export function CajaCuadrePanel({
         })}
       </nav>
 
-      {vista === "cuadre" ? (
+      {cargando && vista !== "historial" ? (
+        <div className="flex flex-col gap-3" aria-busy="true">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-28 w-full" />
+        </div>
+      ) : null}
+
+      {!cargando && vista === "cuadre" ? (
         <div className="flex flex-col gap-6">
           <section
             className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-5"
@@ -553,7 +587,7 @@ export function CajaCuadrePanel({
         </div>
       ) : null}
 
-      {vista === "visitas" ? (
+      {!cargando && vista === "visitas" ? (
         sesion ? (
           <section
             className="flex flex-col gap-3"
@@ -579,7 +613,9 @@ export function CajaCuadrePanel({
         )
       ) : null}
 
-      {vista === "movimientos" ? (
+      {vista === "historial" ? <CajaHistorialPanel /> : null}
+
+      {!cargando && vista === "movimientos" ? (
         sesion ? (
           <div className="flex flex-col gap-6">
             {sesion.abierta ? (

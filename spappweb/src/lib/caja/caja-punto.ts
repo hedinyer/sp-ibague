@@ -1,12 +1,12 @@
 /**
- * Caja compartida del punto de venta (opt-in).
- * Agrega aquí IDs / usuarios que comparten caja; vacío = nadie la comparte.
+ * Caja compartida del punto de venta (Ibagué).
+ * Por ahora solo adminIbague; cuando haya más cajeros, agrégalos aquí.
  * Ven el efectivo que registra cualquiera del grupo (sin visitas ni transferencias).
  */
 
-export const CAJA_PUNTO_USER_IDS: readonly number[] = [];
+export const CAJA_PUNTO_USER_IDS = [1] as const;
 
-export const CAJA_PUNTO_USERNAMES: readonly string[] = [];
+export const CAJA_PUNTO_USERNAMES = ["adminibague"] as const;
 
 export type CajaCobroOrigen = "pago" | "venta_producto" | "venta_moto";
 
@@ -15,7 +15,9 @@ export type CajaCobroActor = {
   usuario: string | null;
 };
 
-const USERNAME_BY_ID: Record<number, string> = {};
+const USERNAME_BY_ID: Record<number, string> = {
+  1: "adminIbague",
+};
 
 function normUser(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase();
@@ -25,14 +27,14 @@ export function isCajaPuntoUserId(
   userId: number | null | undefined,
 ): boolean {
   if (userId == null || !Number.isFinite(userId)) return false;
-  return CAJA_PUNTO_USER_IDS.includes(userId);
+  return (CAJA_PUNTO_USER_IDS as readonly number[]).includes(userId);
 }
 
 export function isCajaPuntoUsername(
   username: string | null | undefined,
 ): boolean {
   const u = normUser(username);
-  return CAJA_PUNTO_USERNAMES.includes(u);
+  return (CAJA_PUNTO_USERNAMES as readonly string[]).includes(u);
 }
 
 export function isCajaPuntoSession(session: {
@@ -60,6 +62,7 @@ export function cajaPuntoActorLabel(
   }
   const u = (actor.usuario ?? "").trim();
   if (!u) return null;
+  if (u.toLowerCase() === "adminibague") return "adminIbague";
   return u;
 }
 

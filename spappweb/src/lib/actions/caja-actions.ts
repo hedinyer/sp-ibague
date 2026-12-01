@@ -39,6 +39,7 @@ import {
   type CajaCobroActor,
 } from "@/lib/caja/caja-punto";
 import { requireAdminSession } from "@/lib/auth/session";
+import { ventanaDiaBogota } from "@/lib/caja/caja-dia";
 import { partirTiques } from "@/lib/caja/consecutivos";
 import { quedaEnCaja } from "@/lib/caja/fuera-de-caja";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -50,15 +51,6 @@ function todayBogota(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Bogota",
   }).format(new Date());
-}
-
-function dayStartBogota(fecha: string): string {
-  return new Date(`${fecha}T00:00:00-05:00`).toISOString();
-}
-
-function pagosDesde(openedAt: string, fecha: string): string {
-  const inicioDia = dayStartBogota(fecha);
-  return openedAt > inicioDia ? openedAt : inicioDia;
 }
 
 export interface CajaMovimientoRow {
@@ -176,8 +168,8 @@ function resolveVisitaEstado(raw: {  users?:
 }
 
 async function fetchVisitasForCaja(
-  pagosInicio: string,
-  until: string,
+  diaInicio: string,
+  diaFinExclusivo: string,
 ): Promise<CajaVisitasResumen> {
   const supabase = createAdminClient();
 
@@ -189,8 +181,8 @@ async function fetchVisitasForCaja(
       )
       .eq("estado", "confirmado")
       .eq("contexto_pago", "visita")
-      .gte("confirmado_at", pagosInicio)
-      .lte("confirmado_at", until)
+      .gte("confirmado_at", diaInicio)
+      .lt("confirmado_at", diaFinExclusivo)
       .not("confirmado_at", "is", null)
       .order("confirmado_at", { ascending: false }),
     supabase
@@ -281,7 +273,7 @@ function nombresVentaProducto(raw: unknown): string[] {
 
 async function fetchSesionData(
   openedAt: string,
-  closedAt: string | null,
+  _closedAt: string | null,
   sesionId: string,
   montoApertura: number,
   fecha: string,
@@ -295,8 +287,12 @@ async function fetchSesionData(
   visitasResumen: CajaVisitasResumen;
 }> {
   const supabase = createAdminClient();
-  const until = closedAt ?? new Date().toISOString();
-  const inicioPagos = pagosDesde(openedAt, fecha);
+  // Ingresos solo del día calendario de la sesión (Bogotá), no de apertura→ahora.
+  const { inicio: diaInicio, finExclusivo: diaFin } = ventanaDiaBogota(fecha);
+  // Grafo usa lte inclusivo: último ms del día para no cruzar al siguiente.
+  const diaFinInclusivo = new Date(
+    new Date(diaFin).getTime() - 1,
+  ).toISOString();
 
   const [
     vpRes,
@@ -312,13 +308,13 @@ async function fetchSesionData(
       .select(
         "id, consecutivo, anulada_at, anulacion_motivo, cliente_nombre, monto_pagado, medio_pago, created_at, venta_producto_items(descripcion, inventario_productos(nombre))",
       )
-      .gte("created_at", openedAt)
-      .lte("created_at", until),
+      .gte("created_at", diaInicio)
+      .lt("created_at", diaFin),
     supabase
       .from("ventas_moto")
       .select("id, cliente_nombre, modelo, monto_pagado, medio_pago, created_at")
-      .gte("created_at", openedAt)
-      .lte("created_at", until),
+      .gte("created_at", diaInicio)
+      .lt("created_at", diaFin),
     supabase
       .from("caja_movimientos")
       .select("id, tipo, monto, concepto, created_at, created_by, users(user)")
@@ -330,8 +326,8 @@ async function fetchSesionData(
         "id, user_id, user_moto_compra_id, monto, medio_pago_admin, contexto_pago, confirmado_at, confirmado_por, users(user, visitas(cliente_nombre))",
       )
       .eq("estado", "confirmado")
-      .gte("confirmado_at", inicioPagos)
-      .lte("confirmado_at", until)
+      .gte("confirmado_at", diaInicio)
+      .lt("confirmado_at", diaFin)
       .not("confirmado_at", "is", null),
     supabase
       .from("caja_egresos")
@@ -354,7 +350,7 @@ async function fetchSesionData(
           totalCobradoSesion: 0,
           totalPendiente: 0,
         } satisfies CajaVisitasResumen)
-      : fetchVisitasForCaja(inicioPagos, until),
+      : fetchVisitasForCaja(diaInicio, diaFin),
   ]);
 
   if (vpRes.error) throw new Error(vpRes.error.message);
@@ -376,7 +372,7 @@ async function fetchSesionData(
             ...(vmRes.data ?? []).map((v) => String(v.id)),
           ],
         ),
-        loadGrafoCobrosPunto(inicioPagos, until),
+        loadGrafoCobrosPunto(diaInicio, diaFinInclusivo),
       ])
     : [new Map<string, CajaCobroActor>(), [] as GrafoCobroHint[]];
 
@@ -724,27 +720,12 @@ function toSesionState(
   };
 }
 
-export async function getCajaSesionHoy(): Promise<CajaSesionState | null> {
-  await requirePermiso("caja.ver");
-
-  const session = await requireAdminSession();
-  const incluirVisitas = !isCajaPuntoSession(session);
-  const supabase = createAdminClient();
-  const fecha = todayBogota();
-
-  const { data, error } = await supabase
-    .from("caja_sesiones")
-    .select(CAJA_SESION_SELECT)
-    .eq("fecha", fecha)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-
-  const raw = data as Record<string, unknown>;
-
-  // La caja física corresponde al punto (Olga / Juss / Juliana); así admin y
-  // punto ven el mismo cuadre sin mezclar cobros administrativos ajenos al cajón.
+async function loadSesionStateFromRaw(
+  raw: Record<string, unknown>,
+  incluirVisitas: boolean,
+): Promise<CajaSesionState> {
+  // La caja física corresponde al punto; admin y punto ven el mismo cuadre
+  // sin mezclar cobros ajenos al cajón.
   const { resumen, movimientos, egresos, informe, visitasResumen } =
     await fetchSesionData(
       String(raw.opened_at),
@@ -766,21 +747,11 @@ export async function getCajaSesionHoy(): Promise<CajaSesionState | null> {
   );
 }
 
-/**
- * Datos del cuadre del punto (Olga / Juss / Juliana) para el Excel
- * CAJA BERA-SOLUCIONES PINILLA: excluye cobros de otros usuarios y
- * transferencias administrativas ajenas al cajón físico.
- */
-export async function getCajaPuntoCuadreHoy(): Promise<{
-  fecha: string;
-  montoApertura: number;
-  detalle: CajaInformeIngresos["detalle"];
-  egresos: CajaEgresoRow[];
-  movimientos: CajaMovimientoRow[];
-  pagos: CajaInformeIngresos["pagos"];
-} | null> {
+export async function getCajaSesionHoy(): Promise<CajaSesionState | null> {
   await requirePermiso("caja.ver");
-  await requireAdminSession();
+
+  const session = await requireAdminSession();
+  const incluirVisitas = !isCajaPuntoSession(session);
   const supabase = createAdminClient();
   const fecha = todayBogota();
 
@@ -793,7 +764,106 @@ export async function getCajaPuntoCuadreHoy(): Promise<{
   if (error) throw new Error(error.message);
   if (!data) return null;
 
-  const raw = data as Record<string, unknown>;
+  return loadSesionStateFromRaw(data as Record<string, unknown>, incluirVisitas);
+}
+
+/**
+ * Solo “¿caja abierta hoy?” — sin cuadre/grafo.
+ * Para soft-nav de /venta y badges; el informe completo sigue en getCajaSesionHoy.
+ */
+export async function getCajaAbiertaHoy(): Promise<boolean> {
+  await requirePermiso("caja.ver");
+  await requireAdminSession();
+
+  const supabase = createAdminClient();
+  const fecha = todayBogota();
+
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select("id, closed_at")
+    .eq("fecha", fecha)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return false;
+  return data.closed_at == null;
+}
+
+export type CajaHistorialItem = {
+  id: string;
+  fecha: string;
+  montoApertura: number;
+  montoCierre: number | null;
+  openedAt: string;
+  closedAt: string | null;
+  abierta: boolean;
+};
+
+/** Sesiones recientes para el historial (más nuevas primero). */
+export async function listCajaHistorial(
+  limit = 60,
+): Promise<CajaHistorialItem[]> {
+  await requirePermiso("caja.ver");
+  await requireAdminSession();
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select("id, fecha, monto_apertura, monto_cierre, opened_at, closed_at")
+    .order("fecha", { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 120));
+
+  if (error) throw new Error(error.message);
+
+  return (data ?? []).map((row) => {
+    const closedAt = row.closed_at ? String(row.closed_at) : null;
+    return {
+      id: String(row.id),
+      fecha: String(row.fecha),
+      montoApertura: Number(row.monto_apertura),
+      montoCierre: row.monto_cierre != null ? Number(row.monto_cierre) : null,
+      openedAt: String(row.opened_at),
+      closedAt,
+      abierta: closedAt == null,
+    };
+  });
+}
+
+/** Carga una sesión por id (hoy o días anteriores). */
+export async function getCajaSesionById(
+  sesionId: string,
+): Promise<CajaSesionState | null> {
+  await requirePermiso("caja.ver");
+
+  const session = await requireAdminSession();
+  const incluirVisitas = !isCajaPuntoSession(session);
+  const id = z.string().uuid().parse(sesionId);
+  const supabase = createAdminClient();
+
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select(CAJA_SESION_SELECT)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  return loadSesionStateFromRaw(data as Record<string, unknown>, incluirVisitas);
+}
+
+type CajaPuntoCuadre = {
+  fecha: string;
+  montoApertura: number;
+  detalle: CajaInformeIngresos["detalle"];
+  egresos: CajaEgresoRow[];
+  movimientos: CajaMovimientoRow[];
+  pagos: CajaInformeIngresos["pagos"];
+};
+
+async function buildCajaPuntoCuadreFromRaw(
+  raw: Record<string, unknown>,
+): Promise<CajaPuntoCuadre> {
   const { movimientos, egresos, informe } = await fetchSesionData(
     String(raw.opened_at),
     raw.closed_at ? String(raw.closed_at) : null,
@@ -811,6 +881,49 @@ export async function getCajaPuntoCuadreHoy(): Promise<{
     movimientos,
     pagos: informe.pagos ?? [],
   };
+}
+
+/**
+ * Datos del cuadre del punto para el Excel CAJA BERA-SOLUCIONES PINILLA:
+ * excluye cobros de otros usuarios y transferencias ajenas al cajón físico.
+ */
+export async function getCajaPuntoCuadreHoy(): Promise<CajaPuntoCuadre | null> {
+  await requirePermiso("caja.ver");
+  await requireAdminSession();
+  const supabase = createAdminClient();
+  const fecha = todayBogota();
+
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select(CAJA_SESION_SELECT)
+    .eq("fecha", fecha)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  return buildCajaPuntoCuadreFromRaw(data as Record<string, unknown>);
+}
+
+/** Excel / cuadre de una sesión concreta (historial). */
+export async function getCajaPuntoCuadreBySesionId(
+  sesionId: string,
+): Promise<CajaPuntoCuadre | null> {
+  await requirePermiso("caja.ver");
+  await requireAdminSession();
+  const id = z.string().uuid().parse(sesionId);
+  const supabase = createAdminClient();
+
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select(CAJA_SESION_SELECT)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  return buildCajaPuntoCuadreFromRaw(data as Record<string, unknown>);
 }
 
 const aperturaSchema = z.object({
@@ -923,13 +1036,98 @@ export async function cerrarCaja(input: z.infer<typeof cierreSchema>) {
   revalidatePath("/caja");
   revalidatePath("/venta");
 
-  const state = await getCajaSesionHoy();
+  const state = await getCajaSesionById(parsed.sesionId);
   return {
     state,
     informe: informeVista,
     efectivoEsperado,
     diferencia: parsed.montoCierre - efectivoEsperado,
   };
+}
+
+/** Reabre una caja cerrada para editar egresos/movimientos y volver a cerrar. */
+export async function reabrirCaja(sesionId: string): Promise<CajaSesionState> {
+  await requirePermiso("caja.abrir");
+  await requireAdminSession();
+
+  const id = z.string().uuid().parse(sesionId);
+  const supabase = createAdminClient();
+
+  const { data: sesion, error: fetchError } = await supabase
+    .from("caja_sesiones")
+    .select("id, closed_at")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (fetchError) throw new Error(fetchError.message);
+  if (!sesion) throw new Error("Sesión de caja no encontrada.");
+  if (!sesion.closed_at) throw new Error("La caja ya está abierta.");
+
+  const { error } = await supabase
+    .from("caja_sesiones")
+    .update({
+      closed_at: null,
+      closed_by: null,
+      monto_cierre: null,
+      notas_cierre: null,
+      informe_cierre: null,
+    })
+    .eq("id", id)
+    .not("closed_at", "is", null);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/caja");
+  revalidatePath("/venta");
+
+  const state = await getCajaSesionById(id);
+  if (!state) throw new Error("No se pudo cargar la caja reabierta.");
+  return state;
+}
+
+const montoCierreSchema = z.object({
+  sesionId: z.string().uuid(),
+  montoCierre: z.number().int().nonnegative(),
+  notas: z.string().trim().optional(),
+});
+
+/** Ajusta el monto de cierre de una caja ya cerrada (sin reabrir). */
+export async function actualizarMontoCierreCaja(
+  input: z.infer<typeof montoCierreSchema>,
+): Promise<CajaSesionState> {
+  await requirePermiso("caja.abrir");
+  await requireAdminSession();
+
+  const parsed = montoCierreSchema.parse(input);
+  const supabase = createAdminClient();
+
+  const { data: sesion, error: fetchError } = await supabase
+    .from("caja_sesiones")
+    .select("id, closed_at")
+    .eq("id", parsed.sesionId)
+    .maybeSingle();
+
+  if (fetchError) throw new Error(fetchError.message);
+  if (!sesion) throw new Error("Sesión de caja no encontrada.");
+  if (!sesion.closed_at) {
+    throw new Error("La caja está abierta. Usa cerrar caja o reabre y cierra.");
+  }
+
+  const { error } = await supabase
+    .from("caja_sesiones")
+    .update({
+      monto_cierre: parsed.montoCierre,
+      notas_cierre: parsed.notas || null,
+    })
+    .eq("id", parsed.sesionId)
+    .not("closed_at", "is", null);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/caja");
+  const state = await getCajaSesionById(parsed.sesionId);
+  if (!state) throw new Error("No se pudo cargar la caja.");
+  return state;
 }
 
 const movimientoSchema = z.object({
@@ -973,7 +1171,7 @@ export async function registrarMovimientoCaja(
   if (error) throw new Error(error.message);
 
   revalidatePath("/caja");
-  const state = await getCajaSesionHoy();
+  const state = await getCajaSesionById(parsed.sesionId);
 
   // Se devuelve el movimiento para poder imprimir su recibo de una vez.
   const movimiento: CajaMovimientoRow | null = creado?.id
@@ -1029,7 +1227,7 @@ export async function registrarEgresoCaja(input: z.infer<typeof egresoSchema>) {
   if (error) throw new Error(error.message);
 
   revalidatePath("/caja");
-  return getCajaSesionHoy();
+  return getCajaSesionById(parsed.sesionId);
 }
 
 const cobroVisitaSchema = z.object({
@@ -1147,5 +1345,5 @@ export async function registrarCobroVisitaDesdeCaja(
   revalidatePath("/caja");
   revalidatePath(`/clientes/${parsed.userId}`);
   revalidatePath("/inbox");
-  return getCajaSesionHoy();
+  return getCajaSesionById(parsed.sesionId);
 }

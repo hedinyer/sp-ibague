@@ -21,7 +21,7 @@ assert.equal(camposForm.monto, "37000");
 assert.equal(camposForm.compraId, "5d540f67-6fb9-4b6f-807f-709e4a75840d");
 assert.equal(camposForm.medioPagoAdmin, "efectivo");
 
-// Sin grupo de caja del punto configurado no se atribuye nada.
+// Usuarios fuera del grupo del punto no se atribuyen.
 const hintsVacios = extractGrafoCobros([
   {
     usuario: "Ana",

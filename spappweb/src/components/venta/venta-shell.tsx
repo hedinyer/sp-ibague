@@ -1,41 +1,77 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Unlock } from "lucide-react";
-import type { CajaSesionState } from "@/lib/actions/caja-actions";
-import type { VentaCotizacionCargada } from "@/lib/cotizacion/carrito-venta";
+import { toast } from "sonner";
 import {
-  CajaArqueoDialog,
-  CajaCerrarDialog,
-} from "@/components/caja/caja-cerrar-dialog";
+  getCajaSesionHoy,
+  type CajaSesionState,
+} from "@/lib/actions/caja-actions";
+import type { VentaCotizacionCargada } from "@/lib/cotizacion/carrito-venta";
 import { VentaManager } from "@/components/venta/venta-manager";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+const CajaCerrarDialog = dynamic(() =>
+  import("@/components/caja/caja-cerrar-dialog").then((m) => ({
+    default: m.CajaCerrarDialog,
+  })),
+);
+const CajaArqueoDialog = dynamic(() =>
+  import("@/components/caja/caja-cerrar-dialog").then((m) => ({
+    default: m.CajaArqueoDialog,
+  })),
+);
+
 export function VentaShell({
-  initialSesion,
+  cajaAbiertaInicial,
   cotizacion,
   avisoCotizacion,
 }: {
-  initialSesion: CajaSesionState | null;
+  cajaAbiertaInicial: boolean;
   /** Cotización cargada desde el historial (/venta?cotizacion=<id>). */
   cotizacion?: VentaCotizacionCargada | null;
   /** Por qué no se pudo cargar la cotización pedida. */
   avisoCotizacion?: string | null;
 }) {
   const router = useRouter();
-  const [sesion, setSesion] = useState(initialSesion);
+  const [cajaAbierta, setCajaAbierta] = useState(cajaAbiertaInicial);
+  const [cajaFromServer, setCajaFromServer] = useState(cajaAbiertaInicial);
+  const [sesion, setSesion] = useState<CajaSesionState | null>(null);
   const [cerrarOpen, setCerrarOpen] = useState(false);
   const [arqueoOpen, setArqueoOpen] = useState(false);
+  const [pendingCerrar, setPendingCerrar] = useState(false);
 
-  useEffect(() => {
-    setSesion(initialSesion);
-  }, [initialSesion]);
+  if (cajaAbiertaInicial !== cajaFromServer) {
+    setCajaFromServer(cajaAbiertaInicial);
+    setCajaAbierta(cajaAbiertaInicial);
+  }
 
-  const cajaAbierta = Boolean(sesion?.abierta);
+  async function openCerrarCaja() {
+    if (pendingCerrar) return;
+    setPendingCerrar(true);
+    try {
+      const state = await getCajaSesionHoy();
+      setSesion(state);
+      const abierta = Boolean(state?.abierta);
+      setCajaAbierta(abierta);
+      if (!abierta || !state) {
+        toast.message("La caja ya no está abierta.");
+        return;
+      }
+      setCerrarOpen(true);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "No se pudo cargar el cuadre.",
+      );
+    } finally {
+      setPendingCerrar(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,10 +102,11 @@ export function VentaShell({
                 type="button"
                 variant="outline"
                 className="min-h-11 gap-2"
-                onClick={() => setCerrarOpen(true)}
+                disabled={pendingCerrar}
+                onClick={openCerrarCaja}
               >
                 <Lock className="h-4 w-4" aria-hidden="true" />
-                Cerrar caja
+                {pendingCerrar ? "Cargando…" : "Cerrar caja"}
               </Button>
             ) : null}
           </div>
@@ -119,6 +156,7 @@ export function VentaShell({
         sesion={sesion}
         onClosed={(state) => {
           setSesion(state);
+          setCajaAbierta(Boolean(state.abierta));
           setArqueoOpen(true);
           router.refresh();
         }}
