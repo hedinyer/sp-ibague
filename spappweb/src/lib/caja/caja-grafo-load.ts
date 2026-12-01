@@ -16,12 +16,13 @@ export async function loadGrafoCobrosPunto(
   const hasta = new Date(hastaIso).getTime() + 10 * 60 * 1000;
   if (!Number.isFinite(desde) || !Number.isFinite(hasta)) return [];
 
-  if (CAJA_PUNTO_USER_IDS.length === 0) return [];
+  const puntoIds: readonly number[] = CAJA_PUNTO_USER_IDS;
+  if (puntoIds.length === 0) return [];
 
   const { data, error } = await createAdminClient()
     .from("accion_usuario")
     .select("usuario, user_id, detalle, creado_at, tipo")
-    .in("user_id", [...CAJA_PUNTO_USER_IDS])
+    .in("user_id", [...puntoIds])
     .eq("tipo", "accion")
     .gte("creado_at", new Date(desde).toISOString())
     .lte("creado_at", new Date(hasta).toISOString())
