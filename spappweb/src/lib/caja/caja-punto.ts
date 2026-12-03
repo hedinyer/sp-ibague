@@ -67,16 +67,14 @@ export function cajaPuntoActorLabel(
 }
 
 /**
- * Un cobro entra a la caja del punto si es efectivo, no es visita
- * y lo registró alguien del grupo.
+ * Un cobro del punto aparece en el informe de caja si lo registró alguien
+ * del grupo y no es visita. El medio (efectivo/nequi/davivienda) no filtra
+ * visibilidad: solo el efectivo físico suma al cajón (`isEfectivoFisico`).
  */
 export function cobroEntraCajaPunto(input: {
-  medio: string | null | undefined;
   contexto?: string | null | undefined;
   actor: CajaCobroActor | null | undefined;
-  isEfectivo: (medio: string | null | undefined) => boolean;
 }): boolean {
-  if (!input.isEfectivo(input.medio)) return false;
   if ((input.contexto ?? "").trim().toLowerCase() === "visita") return false;
   return isCajaPuntoActor(input.actor);
 }

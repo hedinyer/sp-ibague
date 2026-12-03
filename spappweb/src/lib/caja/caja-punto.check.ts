@@ -36,32 +36,31 @@ assert.equal(cajaPuntoActorLabel(null), null);
 assert.equal(actorDesdeConfirmadoPor("admin"), null);
 assert.equal(actorDesdeConfirmadoPor("adminIbague")?.usuario, "adminIbague");
 
-const isEfectivo = (m: string | null | undefined) => !m || m === "efectivo";
-
 assert.equal(
   cobroEntraCajaPunto({
-    medio: "efectivo",
     contexto: "tarifa",
     actor: { userId: 1, usuario: "adminIbague" },
-    isEfectivo,
   }),
   true,
 );
 assert.equal(
   cobroEntraCajaPunto({
-    medio: "efectivo",
+    actor: { userId: 1, usuario: "adminIbague" },
+  }),
+  true,
+  "transferencias del punto sí se ven en caja",
+);
+assert.equal(
+  cobroEntraCajaPunto({
     contexto: "visita",
     actor: { userId: 1, usuario: "adminIbague" },
-    isEfectivo,
   }),
   false,
 );
 assert.equal(
   cobroEntraCajaPunto({
-    medio: "efectivo",
     contexto: "tarifa",
     actor: null,
-    isEfectivo,
   }),
   false,
 );

@@ -431,18 +431,14 @@ async function fetchSesionData(
     if (!quedaEnCaja("venta", String(v.id))) return false;
     if (!filtroPunto) return true;
     return cobroEntraCajaPunto({
-      medio: v.medio_pago ? String(v.medio_pago) : "efectivo",
       actor: actorDe("venta_producto", String(v.id)),
-      isEfectivo: isEfectivoFisico,
     });
   });
 
   const vmRows = (vmRes.data ?? []).filter((v) => {
     if (!filtroPunto) return true;
     return cobroEntraCajaPunto({
-      medio: v.medio_pago ? String(v.medio_pago) : "efectivo",
       actor: actorDe("venta_moto", String(v.id)),
-      isEfectivo: isEfectivoFisico,
     });
   });
 
@@ -463,7 +459,6 @@ async function fetchSesionData(
       grafoHints,
     );
     return cobroEntraCajaPunto({
-      medio: p.medio_pago_admin ? String(p.medio_pago_admin) : "efectivo",
       contexto: p.contexto_pago ? String(p.contexto_pago) : null,
       actor: actorDe(
         "pago",
@@ -471,7 +466,6 @@ async function fetchSesionData(
         p.confirmado_por ? String(p.confirmado_por) : null,
         grafoActor,
       ),
-      isEfectivo: isEfectivoFisico,
     });
   });
 

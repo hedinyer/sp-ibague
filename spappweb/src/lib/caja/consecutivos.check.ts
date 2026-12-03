@@ -134,4 +134,34 @@ assert.equal(informe.detalle.length, 2);
 // Y muestra el número de tique, no el UUID.
 assert.ok(informe.detalle.every((d) => /^\d{6} · /.test(d.etiqueta)));
 
+// Venta tienda por Davivienda: sale en detalle y en bucket davivienda,
+// sin inflar el efectivo esperado del cajón.
+const conTransfer = buildCajaInforme({
+  montoApertura: 100_000,
+  ventasProducto: 0,
+  ventasMoto: 0,
+  entradas: 0,
+  salidas: 0,
+  ventasProductoRaw: [
+    {
+      id: "casco",
+      consecutivo: 3,
+      clienteNombre: "Valentina",
+      nombres: ["CASCO"],
+      monto: 70_000,
+      medio: "davivienda",
+      at: "2026-12-03T21:37:47.430Z",
+    },
+  ],
+  tiquesRaw: [{ consecutivo: 3, anuladaAt: null, anulacionMotivo: null }],
+  pagosRaw: [],
+  egresosRaw: [],
+});
+assert.equal(conTransfer.detalle.length, 1);
+assert.equal(conTransfer.davivienda.monto, 70_000);
+assert.equal(conTransfer.davivienda.cantidad, 1);
+assert.equal(conTransfer.ingresosDia, 70_000);
+assert.equal(conTransfer.efectivo.esperadoEnCaja, 100_000);
+assert.equal(conTransfer.efectivo.ventasProducto, 0);
+
 console.log("consecutivos.check OK");

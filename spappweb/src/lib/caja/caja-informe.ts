@@ -259,6 +259,7 @@ export function buildCajaInforme(input: {
   let pagosVisitaEfectivo = 0;
   let pagosNequi = 0;
   let pagosDavivienda = 0;
+  let pagosOtros = 0;
   let pagosVisita = 0;
   let countVisita = 0;
   let countNequi = 0;
@@ -287,9 +288,36 @@ export function buildCajaInforme(input: {
     } else if (kind === "davivienda") {
       pagosDavivienda += p.monto;
       countDavivienda += 1;
+    } else {
+      // datáfono / otros: no suman al cajón, sí al recaudado del día
+      pagosOtros += p.monto;
     }
-    // datáfono / otros: no suman al efectivo físico de caja
   }
+
+  // Ventas tienda/moto por transferencia también van a Nequi/Davivienda
+  // (antes solo aparecían si el cobro venía de `pagos`).
+  let ventasTransferNequi = 0;
+  let ventasTransferDavivienda = 0;
+  let ventasTransferOtros = 0;
+  for (const v of [
+    ...(input.ventasProductoRaw ?? []),
+    ...(input.ventasMotoRaw ?? []),
+  ]) {
+    if (v.monto <= 0) continue;
+    const kind = classifyMedioPago(v.medio);
+    if (kind === "nequi") {
+      ventasTransferNequi += v.monto;
+      countNequi += 1;
+    } else if (kind === "davivienda") {
+      ventasTransferDavivienda += v.monto;
+      countDavivienda += 1;
+    } else if (kind === "otro") {
+      ventasTransferOtros += v.monto;
+    }
+  }
+  const totalNequi = pagosNequi + ventasTransferNequi;
+  const totalDavivienda = pagosDavivienda + ventasTransferDavivienda;
+  const totalOtros = pagosOtros + ventasTransferOtros;
 
   const pagosCreditoEfectivo = pagosTarifaEfectivo + pagosCreditoOtros;
 
@@ -355,12 +383,14 @@ export function buildCajaInforme(input: {
   const egresosDia =
     egresoEfectivo + egresoNequi + egresoDavivienda;
 
+  // ventasProducto/Moto en input ya son solo efectivo físico.
   const ingresosDia =
     input.ventasProducto +
     input.ventasMoto +
     pagosEfectivo +
-    pagosNequi +
-    pagosDavivienda +
+    totalNequi +
+    totalDavivienda +
+    totalOtros +
     input.entradas -
     input.salidas;
 
@@ -388,15 +418,15 @@ export function buildCajaInforme(input: {
       esperadoEnCaja,
     },
     nequi: {
-      monto: pagosNequi,
+      monto: totalNequi,
       cantidad: countNequi,
-      pagosCredito: pagosNequi,
+      pagosCredito: totalNequi,
       pagosSalida: egresoNequi,
     },
     davivienda: {
-      monto: pagosDavivienda,
+      monto: totalDavivienda,
       cantidad: countDavivienda,
-      pagosCredito: pagosDavivienda,
+      pagosCredito: totalDavivienda,
       pagosSalida: egresoDavivienda,
     },
     ingresosDia,
