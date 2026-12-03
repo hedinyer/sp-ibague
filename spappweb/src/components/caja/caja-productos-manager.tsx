@@ -17,7 +17,7 @@ import {
 } from "@/lib/venta/medios-pago";
 import { printVentaProductoReceipt } from "@/lib/printing/venta-producto-receipt";
 import { formatConsecutivo } from "@/lib/caja/consecutivos";
-import { formatCop } from "@/lib/utils/format";
+import { formatCop, parseCopInput } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,11 +29,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
-}
 
 export function CajaProductosManager({
   cajaAbierta = true,
@@ -292,6 +287,10 @@ export function CajaProductosManager({
                 value={montoPagado}
                 onChange={(e) => setMontoPagado(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                Vacío = cobró el total
+                {total > 0 ? ` (${formatCop(total)})` : ""}.
+              </p>
             </div>
             <div className="flex flex-col gap-2">
               <Label>Medio de pago</Label>

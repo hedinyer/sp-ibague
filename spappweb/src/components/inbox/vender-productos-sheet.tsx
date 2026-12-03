@@ -37,7 +37,7 @@ import {
 } from "@/lib/pipeline/types";
 import { printVentaProductoReceipt } from "@/lib/printing/venta-producto-receipt";
 import { formatConsecutivo } from "@/lib/caja/consecutivos";
-import { formatCop } from "@/lib/utils/format";
+import { formatCop, parseCopInput } from "@/lib/utils/format";
 import { isMobileTouchDevice } from "@/lib/venta/start-qr-scanner";
 import { useClientePorPlaca } from "@/hooks/use-cliente-por-placa";
 import { Button } from "@/components/ui/button";
@@ -305,11 +305,6 @@ export function VenderProductosSheet({
     },
     [ubicacionesManejadas],
   );
-
-  function parseCopInput(raw: string): number | undefined {
-    const n = Number(raw.replace(/\D/g, ""));
-    return Number.isFinite(n) && n >= 0 ? n : undefined;
-  }
 
   function addProducto(producto: InventarioProductoRow) {
     if (!producto.activo) {
@@ -852,6 +847,10 @@ export function VenderProductosSheet({
                     value={montoPagado}
                     onChange={(e) => setMontoPagado(e.target.value)}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Vacío = cobró el total
+                    {total > 0 ? ` (${formatCop(total)})` : ""}.
+                  </p>
                 </div>
                 <Button
                   type="button"

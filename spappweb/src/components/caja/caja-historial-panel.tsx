@@ -32,7 +32,7 @@ import {
   cuadreExcelFilename,
   downloadCuadreExcel,
 } from "@/lib/caja/export-cuadre-excel";
-import { formatCop, formatDate } from "@/lib/utils/format";
+import { formatCop, formatDate, parseCopInput } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,11 +44,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
-}
 
 function MovimientoSimple({ mov }: { mov: CajaMovimientoRow }) {
   return (

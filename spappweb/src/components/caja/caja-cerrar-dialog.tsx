@@ -10,7 +10,7 @@ import {
 import { CajaInformePanel } from "@/components/caja/caja-informe-panel";
 import { CajaMetrica } from "@/components/caja/caja-ui";
 import { printCajaArqueoReceipt } from "@/lib/printing/caja-arqueo-receipt";
-import { formatCop, formatDate } from "@/lib/utils/format";
+import { formatCop, formatDate, parseCopInput } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,11 +22,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
-}
 
 export function CuadreEfectivo({
   sesion,

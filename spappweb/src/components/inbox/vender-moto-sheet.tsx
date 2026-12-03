@@ -25,7 +25,7 @@ import {
 } from "@/lib/venta/medios-pago";
 import type { BikeRow } from "@/lib/pipeline/types";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage-buckets";
-import { formatCop } from "@/lib/utils/format";
+import { formatCop, parseCopInput } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
 import {
   ImageFileField,
@@ -153,11 +153,6 @@ export function VenderMotoSheet({
     setValorVenta("");
     setMontoPagado("");
     setMedioPago("efectivo");
-  }
-
-  function parseCopInput(raw: string): number | undefined {
-    const n = Number(raw.replace(/\D/g, ""));
-    return Number.isFinite(n) && n > 0 ? n : undefined;
   }
 
   function onBikeChange(id: string) {

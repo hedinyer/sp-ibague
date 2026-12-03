@@ -12,7 +12,7 @@ import {
   CAJA_MEDIO_EGRESO_VALUES,
   type CajaMedioEgreso,
 } from "@/lib/caja/caja-medios";
-import { formatCop, formatDate } from "@/lib/utils/format";
+import { formatCop, formatDate, parseCopInput } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,11 +28,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
-}
 
 export function CajaPagosPanel({
   sesion,
@@ -54,7 +49,7 @@ export function CajaPagosPanel({
       toast.error("Indica el concepto del pago.");
       return;
     }
-    if (parsedMonto == null) {
+    if (parsedMonto == null || parsedMonto <= 0) {
       toast.error("Indica un monto válido.");
       return;
     }

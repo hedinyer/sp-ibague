@@ -52,7 +52,7 @@ import {
   shareCotizacionWhatsApp,
   type VentaCartLine,
 } from "@/lib/printing/print-venta-cotizacion-client";
-import { formatCop } from "@/lib/utils/format";
+import { formatCop, parseCopInput } from "@/lib/utils/format";
 import { getStoragePublicUrl } from "@/lib/utils/storage-urls";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage-buckets";
 import { cn } from "@/lib/utils";
@@ -259,11 +259,6 @@ function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
     default:
       return state;
   }
-}
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
 type MoLine = {
@@ -1345,6 +1340,9 @@ export function VentaManager({
                 value={montoPagado}
                 onChange={(e) => setMontoPagado(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                Vacío = cobró el total ({formatCop(total)}).
+              </p>
             </div>
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label>Medio de pago</Label>

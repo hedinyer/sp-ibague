@@ -16,7 +16,7 @@ import {
   type ContadoTipoDocumento,
 } from "@/lib/venta-contado/contado-cliente";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage-buckets";
-import { formatCop, formatDate } from "@/lib/utils/format";
+import { formatCop, formatDate, parseCopInput } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,11 +38,6 @@ interface EditarVentaContadoDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
-}
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
 export function EditarVentaContadoDialog({

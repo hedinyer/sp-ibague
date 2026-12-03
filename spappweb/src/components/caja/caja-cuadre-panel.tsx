@@ -33,7 +33,7 @@ import {
   cuadreExcelFilename,
   downloadCuadreExcel,
 } from "@/lib/caja/export-cuadre-excel";
-import { formatCop, formatDate } from "@/lib/utils/format";
+import { formatCop, formatDate, parseCopInput } from "@/lib/utils/format";
 import { printCajaMovimientoReceipt } from "@/lib/printing/caja-movimiento-receipt";
 import { printOpenCashDrawer } from "@/lib/printing/open-cash-drawer";
 import { cn } from "@/lib/utils";
@@ -62,11 +62,6 @@ const CAJA_VISTAS: { id: CajaVista; label: string }[] = [
   { id: "movimientos", label: "Movimientos" },
   { id: "historial", label: "Historial" },
 ];
-
-function parseCopInput(raw: string): number | undefined {
-  const n = Number(raw.replace(/\D/g, ""));
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
-}
 
 function MovimientoRow({
   mov,
