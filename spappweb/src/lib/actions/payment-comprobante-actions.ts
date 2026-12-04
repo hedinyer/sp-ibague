@@ -73,6 +73,32 @@ async function assertAdmin() {
   return createAdminClient();
 }
 
+function todayBogota(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+  }).format(new Date());
+}
+
+async function assertCajaAbiertaHoyParaPresencial(
+  supabase: Awaited<ReturnType<typeof assertAdmin>>,
+  medio: MedioPagoAdmin,
+) {
+  if (!isPresencialMedio(medio)) return;
+
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select("id, closed_at")
+    .eq("fecha", todayBogota())
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data || data.closed_at != null) {
+    throw new Error(
+      `Abre la caja antes de registrar pagos en ${medio === "efectivo" ? "efectivo" : "datáfono"}.`,
+    );
+  }
+}
+
 function extensionFor(mime: string): string {
   switch (mime) {
     case "image/png":
@@ -304,6 +330,8 @@ export async function confirmPagoConComprobante(
   if ((isPrimerPago || isProductoCredito) && !file && !presencial) {
     throw new Error("Sube el comprobante de pago.");
   }
+
+  await assertCajaAbiertaHoyParaPresencial(supabase, parsed.medioPagoAdmin);
 
   if (isPrimerPago) {
     await assertConceptoNoCubierto(
@@ -778,6 +806,8 @@ export async function updatePagoAbono(input: {
   if (!referencia) {
     throw new Error("Ingresa la referencia.");
   }
+
+  await assertCajaAbiertaHoyParaPresencial(supabase, parsed.medioPagoAdmin);
 
   await assertReferenciaUnicaPorCliente(
     supabase,
@@ -1555,6 +1585,8 @@ export async function registrarCobroPrimerPago(
   if (!file && !presencial) {
     throw new Error("Sube el comprobante de pago.");
   }
+
+  await assertCajaAbiertaHoyParaPresencial(supabase, parsed.medioPagoAdmin);
 
   const { data: compra, error: compraError } = await supabase
     .from("user_moto_compra")

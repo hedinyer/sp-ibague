@@ -393,7 +393,7 @@ export function PaymentComprobanteDialog({
               Pago presencial ({MEDIO_PAGO_ADMIN_LABELS[medioPagoAdmin]}). No
               requiere foto ni referencia
               {esEfectivo ? "" : " (voucher datáfono opcional)"}
-              ; al guardar se imprime el recibo.
+              ; al guardar se imprime el recibo. Requiere caja abierta hoy.
             </div>
           ) : (
             <>
