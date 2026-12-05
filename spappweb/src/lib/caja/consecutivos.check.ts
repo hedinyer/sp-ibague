@@ -129,7 +129,7 @@ assert.equal(informe.consecutivos?.cantidadAnulada, 1);
 assert.equal(informe.consecutivos?.anulados[0].motivo, "Cobro duplicado");
 assert.equal(informe.consecutivos?.cantidad, 3);
 assert.equal(consecutivosCuadran(informe.consecutivos ?? null), true);
-// El detalle solo lista lo que sumó dinero.
+// El detalle lista tiques vigentes (incluye $0); la anulada no.
 assert.equal(informe.detalle.length, 2);
 // Y muestra el número de tique, no el UUID.
 assert.ok(informe.detalle.every((d) => /^\d{6} · /.test(d.etiqueta)));
@@ -163,5 +163,32 @@ assert.equal(conTransfer.davivienda.cantidad, 1);
 assert.equal(conTransfer.ingresosDia, 70_000);
 assert.equal(conTransfer.efectivo.esperadoEnCaja, 100_000);
 assert.equal(conTransfer.efectivo.ventasProducto, 0);
+
+// Factura en $0: aparece en detalle (Excel) sin mover totales.
+const conCero = buildCajaInforme({
+  montoApertura: 100_000,
+  ventasProducto: 0,
+  ventasMoto: 0,
+  entradas: 0,
+  salidas: 0,
+  ventasProductoRaw: [
+    {
+      id: "fiado",
+      consecutivo: 4,
+      clienteNombre: "Jonathan",
+      nombres: ["Guaya"],
+      monto: 0,
+      medio: "efectivo",
+      at: "2026-12-02T20:27:46.920Z",
+    },
+  ],
+  tiquesRaw: [{ consecutivo: 4, anuladaAt: null, anulacionMotivo: null }],
+  pagosRaw: [],
+  egresosRaw: [],
+});
+assert.equal(conCero.detalle.length, 1);
+assert.equal(conCero.detalle[0]?.monto, 0);
+assert.equal(conCero.ingresosDia, 0);
+assert.equal(conCero.efectivo.esperadoEnCaja, 100_000);
 
 console.log("consecutivos.check OK");

@@ -134,4 +134,23 @@ assert.ok(text.includes("C6-D6"), "falta fórmula de valor a entregar");
 assert.ok(text.includes("FFF4CCCC"), "falta relleno rosa de la plantilla");
 assert.ok(text.includes("sharedStrings.xml"), "falta tabla sharedStrings");
 
+// Facturas en $0 deben salir en el Excel (POS + descripción + 0 en efectivo).
+const { filas: filasCero } = buildCuadreExcelFilas({
+  montoApertura: 500_000,
+  detalle: [
+    {
+      id: "tienda-fiado",
+      etiqueta: "000002 · Tienda · Guaya · Jonathan",
+      medioLabel: "Efectivo",
+      monto: 0,
+      at: "2026-12-02T20:27:46.920Z",
+    },
+  ],
+  egresos: [],
+  movimientos: [],
+});
+assert.equal(filasCero.length, 1);
+assert.equal(filasCero[0]?.pos, "000002");
+assert.equal(filasCero[0]?.efectivo, 0);
+
 console.log("export-cuadre-excel.check.ts: ok");

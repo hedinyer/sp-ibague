@@ -312,8 +312,9 @@ export function buildCuadreExcelFilas(input: {
   }
 
   // 2) Ingresos en efectivo (tienda, tarifas) y luego transferencias.
+  // Facturas en $0 también van al Excel (auditoría de tiques / fiado).
   for (const linea of input.detalle) {
-    if (linea.monto <= 0) continue;
+    if (linea.monto < 0) continue;
     const bucket = columnaMedioCuadre(linea.medioLabel);
     const col: CuadreExcelColumna =
       bucket === "nequi"

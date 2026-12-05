@@ -334,7 +334,8 @@ export function buildCajaInforme(input: {
   const detalle: CajaDetalleLinea[] = [];
 
   for (const v of input.ventasProductoRaw ?? []) {
-    if (v.monto <= 0) continue;
+    // Incluye facturas en $0 (fiado / cobro vacío) para trazabilidad y Excel.
+    if (v.monto < 0) continue;
     const cosas = v.nombres.filter(Boolean).slice(0, 2).join(", ");
     const quien = v.clienteNombre?.trim();
     const que = cosas || quien || "Productos";
@@ -355,7 +356,7 @@ export function buildCajaInforme(input: {
   }
 
   for (const v of input.ventasMotoRaw ?? []) {
-    if (v.monto <= 0) continue;
+    if (v.monto < 0) continue;
     const quien = v.clienteNombre?.trim();
     const modelo = v.modelo?.trim();
     detalle.push({
