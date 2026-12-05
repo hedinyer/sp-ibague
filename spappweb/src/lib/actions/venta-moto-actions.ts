@@ -495,6 +495,19 @@ export async function marcarEntregadaVentaMoto(
   if (error) throw new Error(error.message);
   if (!data) throw new Error("No se pudo marcar como entregada.");
 
+  // Contado entregado: si hay ficha de garaje por placa → vendida.
+  const { estadoGarajeTrasVenta } = await import("@/lib/garaje/estado-por-venta");
+  const estadoGaraje = estadoGarajeTrasVenta("contado");
+  const placa = row.placa?.trim() || null;
+  if (placa) {
+    await supabase
+      .from("garaje_motos")
+      .update({ estado: estadoGaraje })
+      .eq("placa", placa)
+      .neq("estado", estadoGaraje);
+    revalidatePath("/garaje");
+  }
+
   revalidatePath("/inbox");
   revalidatePath("/venta-contado");
   revalidatePath("/historial-ventas");

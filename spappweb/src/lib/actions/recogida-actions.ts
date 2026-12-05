@@ -525,6 +525,17 @@ export async function updateRecogidaActualidad(
         : null,
   };
 
+  // Contado / compraventa desde recogidas: inventariar como vendida (no en_calle).
+  if (
+    parsed.actualidad === "venta_contado" ||
+    parsed.actualidad === "compraventa"
+  ) {
+    const { estadoGarajeTrasVenta } = await import(
+      "@/lib/garaje/estado-por-venta"
+    );
+    payload.estado = estadoGarajeTrasVenta("contado");
+  }
+
   if (parsed.actualidad === "robada" && moto.user_moto_compra_id) {
     await supabase
       .from("user_moto_compra")

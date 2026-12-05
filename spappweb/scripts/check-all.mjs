@@ -14,6 +14,7 @@ const checks = [
   "src/lib/pipeline/asesora-calendario.check.ts",
   "src/lib/admin/titularidad.check.ts",
   "src/lib/garaje/stock-segunda.check.ts",
+  "src/lib/garaje/estado-por-venta.check.ts",
   "src/lib/payments/primer-pago-progress.check.ts",
   "src/lib/payments/ensure-quincenal-cierre-5dias.check.ts",
   "src/lib/caja/caja-punto.check.ts",

@@ -557,18 +557,37 @@ export async function markDelivered(compraId: string, userId: number) {
   );
   await ensureQuincenalCierre5Dias(supabase, compraId);
 
+  // Crédito entregado: la unidad sale del patio pero sigue en cartera → en_calle.
+  // Contado usa estado "vendida" (ver venta-moto / recogidas venta_contado).
+  const { estadoGarajeTrasVenta } = await import("@/lib/garaje/estado-por-venta");
+  const estadoGaraje = estadoGarajeTrasVenta("credito");
+  const garajePatch = {
+    estado: estadoGaraje,
+    user_moto_compra_id: compraId,
+    actualidad: null as string | null,
+  };
   if (compra.garaje_moto_id) {
     await supabase
       .from("garaje_motos")
-      .update({ estado: "vendida" })
+      .update(garajePatch)
       .eq("id", compra.garaje_moto_id);
     revalidatePath("/garaje");
   } else if (compra.placa) {
-    await supabase
+    const { data: unidades } = await supabase
       .from("garaje_motos")
-      .update({ estado: "vendida" })
+      .update(garajePatch)
       .eq("placa", compra.placa)
-      .neq("estado", "vendida");
+      .neq("estado", estadoGaraje)
+      .select("id")
+      .limit(1);
+    const linkedId = unidades?.[0]?.id;
+    if (linkedId) {
+      await supabase
+        .from("user_moto_compra")
+        .update({ garaje_moto_id: linkedId })
+        .eq("id", compraId)
+        .is("garaje_moto_id", null);
+    }
     revalidatePath("/garaje");
   }
 
