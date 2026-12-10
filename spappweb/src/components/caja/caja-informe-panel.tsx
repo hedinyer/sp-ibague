@@ -13,6 +13,7 @@ import {
   efectivoEsperadoSinApertura,
   type CajaDetalleLinea,
   type CajaInformeIngresos,
+  type CajaVisitasResumen,
 } from "@/lib/caja/caja-informe";
 import { printVentaProductoReceipt } from "@/lib/printing/venta-producto-receipt";
 import { Button } from "@/components/ui/button";
@@ -195,18 +196,20 @@ export function CajaInformePanel({
   compact = false,
 }: {
   informe: CajaInformeIngresos;
-  visitasResumen?: {
-    totalPendiente: number;
-    pendientes: { length: number };
-  };
+  visitasResumen?: Pick<
+    CajaVisitasResumen,
+    "totalPendiente" | "pendientes" | "cobradas" | "totalCobradoSesion"
+  >;
   title?: string;
   compact?: boolean;
 }) {
   const { efectivo, nequi, davivienda, egresos } = informe;
   const visitasPendientes = visitasResumen?.totalPendiente ?? 0;
-  const showVisitasLine =
+  const visitasCobradas = visitasResumen?.cobradas ?? [];
+  const showVisitasBlock =
     informe.visitas.monto > 0 ||
     informe.visitas.cantidad > 0 ||
+    visitasCobradas.length > 0 ||
     visitasPendientes > 0;
   const tieneTransferenciasIn = davivienda.monto > 0;
   const tieneTransferenciasOut =
@@ -234,22 +237,11 @@ export function CajaInformePanel({
           value={efectivo.pagosCreditoOtros ?? 0}
           sign="+"
         />
-        {showVisitasLine ? (
-          <>
-            <Line
-              label="Visitas cobradas (efectivo)"
-              value={efectivo.pagosVisitaEfectivo ?? 0}
-              sign="+"
-            />
-            {visitasPendientes > 0 ? (
-              <Line
-                label="Completadas · falta registrar"
-                value={visitasPendientes}
-                muted
-              />
-            ) : null}
-          </>
-        ) : null}
+        <Line
+          label="Visitas domiciliarias (efectivo)"
+          value={efectivo.pagosVisitaEfectivo ?? 0}
+          sign="+"
+        />
         <Line label="Entradas manuales" value={efectivo.entradasManuales} sign="+" />
         <Line label="Salidas manuales" value={efectivo.salidasManuales} sign="−" negative />
         <Line label="Pagos registrados (efectivo)" value={efectivo.pagosSalida} sign="−" negative />
@@ -272,6 +264,53 @@ export function CajaInformePanel({
           </div>
         ) : null}
       </div>
+
+      {showVisitasBlock ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Visitas domiciliarias
+          </p>
+          <Line
+            label="Cobradas hoy"
+            value={informe.visitas.monto}
+            count={informe.visitas.cantidad}
+            sign="+"
+          />
+          <Line
+            label="De ellas en efectivo"
+            value={efectivo.pagosVisitaEfectivo ?? 0}
+            sign="+"
+          />
+          {visitasPendientes > 0 ? (
+            <Line
+              label="Completadas · falta registrar"
+              value={visitasPendientes}
+              muted
+            />
+          ) : null}
+          {!compact && visitasCobradas.length > 0 ? (
+            <ul className="mt-1 flex max-h-40 flex-col gap-1 overflow-y-auto border-t border-border pt-2 text-sm">
+              {visitasCobradas.map((v) => (
+                <li
+                  key={v.pagoId}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <span className="min-w-0 truncate">
+                    {v.clienteNombre}
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {v.medioLabel}
+                    </span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {formatCop(v.monto)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       <Consecutivos informe={informe} />
 

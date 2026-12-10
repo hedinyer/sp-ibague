@@ -67,6 +67,40 @@ export function buildCajaArqueoReceiptHtml(
           .join("")}</table></div>`
       : "";
 
+  const visitas = sesion.informe.visitas;
+  const visitasCobradas = sesion.visitasResumen?.cobradas ?? [];
+  const visitasPendientes = sesion.visitasResumen?.totalPendiente ?? 0;
+  const showVisitas =
+    visitas.monto > 0 ||
+    visitas.cantidad > 0 ||
+    visitasCobradas.length > 0 ||
+    visitasPendientes > 0;
+  const visitasHtml = showVisitas
+    ? `<div class="block">
+  <div class="label">Visitas domiciliarias</div>
+  <table>
+    ${line(
+      `Cobradas hoy (${visitas.cantidad || visitasCobradas.length})`,
+      visitas.monto ||
+        visitasCobradas.reduce((s, v) => s + v.monto, 0),
+      { skipZero: false },
+    )}
+    ${line("De ellas en efectivo", e.pagosVisitaEfectivo)}
+    ${line("Completadas · falta registrar", visitasPendientes)}
+  </table>
+  ${
+    visitasCobradas.length > 0
+      ? `<div class="anulados">${visitasCobradas
+          .map(
+            (v) =>
+              `${esc(v.clienteNombre)} · ${esc(v.medioLabel)} · ${esc(formatCop(v.monto))}`,
+          )
+          .join("<br />")}</div>`
+      : ""
+  }
+</div>`
+    : "";
+
   const notasHtml = sesion.notasCierre
     ? `<div class="block"><div class="label">Notas de cierre</div><div>${esc(sesion.notasCierre)}</div></div>`
     : "";
@@ -163,7 +197,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
     ${line("Vender · motos", e.ventasMoto, { sign: "+" })}
     ${line("Tarifas (efectivo)", e.pagosTarifaEfectivo ?? 0, { sign: "+" })}
     ${line("Otros cobros crédito (efectivo)", e.pagosCreditoOtros ?? 0, { sign: "+" })}
-    ${line("Visitas (efectivo físico)", e.pagosVisitaEfectivo, { sign: "+" })}
+    ${line("Visitas domiciliarias (efectivo)", e.pagosVisitaEfectivo, { sign: "+" })}
     ${line("Entradas manuales", e.entradasManuales, { sign: "+" })}
     ${line("Salidas manuales", e.salidasManuales, { sign: "−" })}
     ${line("Egresos en efectivo", e.pagosSalida, { sign: "−" })}
@@ -172,6 +206,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
   </table>
   <div class="badge ${diffClass}">${esc(diffLabel)}: ${esc(formatCop(Math.abs(diferencia)))}</div>
 </div>
+${visitasHtml}
 ${consecHtml}
 ${fueraHtml}
 <hr class="divider" />

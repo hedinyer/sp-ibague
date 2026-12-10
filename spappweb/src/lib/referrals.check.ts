@@ -25,6 +25,8 @@ assert.equal(isSegregatedInboxReferral("guillen", "2026-08-01T12:00:00.000Z"), f
 assert.equal(isSegregatedInboxReferral("guillen", null), false);
 assert.equal(parseReferralSource("call-center"), "call-center");
 assert.equal(parseReferralSource("punto-de-venta"), "punto-de-venta");
+assert.equal(parseReferralSource("SebastianB"), "sebastianb");
+assert.equal(referralLabel("sebastianb"), "SebastianB");
 assert.equal(parseReferralSource("hacker"), null);
 assert.equal(referralLabel("call-center"), "Call center");
 assert.equal(referralLabel("punto-de-venta"), "Punto de venta");
@@ -44,7 +46,10 @@ assert.equal(board[0].rank, 1);
 assert.equal(board[0].slug, "call-center");
 assert.equal(board[1].rank, 2);
 assert.equal(board[1].slug, "punto-de-venta");
-assert.equal(board.length, 2);
+assert.equal(board.length, 3);
+assert.equal(board[2].slug, "sebastianb");
+assert.equal(board[2].count, 0);
+assert.equal(board[2].rank, 3);
 assert.equal(
   board.find((r) => r.slug === "guillen"),
   undefined,

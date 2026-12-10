@@ -2,6 +2,7 @@
 export const REFERRAL_SOURCES = [
   { slug: "punto-de-venta", label: "Punto de venta" },
   { slug: "call-center", label: "Call center" },
+  { slug: "sebastianb", label: "SebastianB" },
 ] as const;
 
 export type ReferralSlug = (typeof REFERRAL_SOURCES)[number]["slug"];

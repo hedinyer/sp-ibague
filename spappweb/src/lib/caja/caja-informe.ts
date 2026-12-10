@@ -379,7 +379,6 @@ export function buildCajaInforme(input: {
   }
 
   for (const p of pagos) {
-    if (p.contexto === "visita") continue;
     detalle.push({
       id: p.id,
       etiqueta: [p.clienteNombre, p.contextoLabel].filter(Boolean).join(" · "),
