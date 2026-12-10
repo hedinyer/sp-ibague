@@ -18,6 +18,7 @@ import {
 import { printVentaProductoReceipt } from "@/lib/printing/venta-producto-receipt";
 import { formatConsecutivo } from "@/lib/caja/consecutivos";
 import { formatCop, parseCopInput } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -315,6 +316,10 @@ export function CajaProductosManager({
               <p className="text-xs text-muted-foreground">
                 Solo efectivo entra al cuadre de caja.
               </p>
+              <RecargoDatafonoDesglose
+                medio={medioPago}
+                base={parseCopInput(montoPagado) ?? total}
+              />
             </div>
             <Button
               type="button"

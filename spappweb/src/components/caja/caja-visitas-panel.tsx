@@ -13,6 +13,7 @@ import {
   type MedioPagoAdmin,
 } from "@/lib/pipeline/types";
 import { formatCop, formatDate } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { CajaMetrica } from "@/components/caja/caja-ui";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -145,6 +146,10 @@ export function CajaVisitasPanel({
                         label: MEDIO_PAGO_ADMIN_LABELS[key],
                       }))}
                       className="w-[min(100%,11rem)]"
+                    />
+                    <RecargoDatafonoDesglose
+                      medio={medioByCompra[row.compraId] ?? "efectivo"}
+                      base={row.faltante}
                     />
                     <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                       {formatCop(row.faltante)}

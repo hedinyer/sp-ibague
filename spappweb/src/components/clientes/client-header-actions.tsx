@@ -36,7 +36,9 @@ import {
   type MedioPagoAdmin,
 } from "@/lib/pipeline/types";
 import { motoListo } from "@/lib/pipeline/step-logic";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import { formatCop } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1134,6 +1136,7 @@ function SaldarCreditoDialog({
           medioPago: medio,
           referencia: referencia.trim() || null,
           confirmadoAt,
+          recargoDatafono: recargoDatafonoParaMedio(medio, montoNum),
         };
 
         printCreditoPagoReceipt(recibo).catch(() => {
@@ -1190,6 +1193,10 @@ function SaldarCreditoDialog({
                 value: m,
                 label: MEDIO_PAGO_ADMIN_LABELS[m],
               }))}
+            />
+            <RecargoDatafonoDesglose
+              medio={medio}
+              base={Number(monto.replace(/\D/g, ""))}
             />
           </div>
           {!presencial && (

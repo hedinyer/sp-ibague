@@ -4,6 +4,10 @@ import {
   type ContextoPago,
   type MedioPagoAdminStored,
 } from "@/lib/pipeline/types";
+import {
+  interesDatafonoLabel,
+  totalConRecargoDatafono,
+} from "@/lib/payments/recargo-datafono";
 import { printHtmlInApp } from "@/lib/printing/print-html-in-app";
 import { formatCop } from "@/lib/utils/format";
 
@@ -27,6 +31,8 @@ export interface CreditoPagoReceiptData {
   medioPago: MedioPagoAdminStored;
   referencia: string | null;
   confirmadoAt: string;
+  /** Recargo 5% Datáfono; no abona al crédito. */
+  recargoDatafono?: number;
 }
 
 function esc(s: string): string {
@@ -85,6 +91,7 @@ export async function buildCreditoPagoReceiptHtml(
       ? recibo.items
       : [{ concepto: recibo.concepto, monto: recibo.monto }];
   const total = lines.reduce((s, l) => s + l.monto, 0);
+  const recargo = Number(recibo.recargoDatafono ?? 0) || 0;
   const headerConcepto =
     lines.length === 1
       ? CONTEXTO_PAGO_LABELS[lines[0]!.concepto]
@@ -100,11 +107,19 @@ export async function buildCreditoPagoReceiptHtml(
   </div>`,
     )
     .join("");
+  const recargoHtml =
+    recargo > 0
+      ? `<div class="row">
+    <span>${esc(interesDatafonoLabel(total))}</span>
+    <span class="amount">${esc(formatCop(recargo))}</span>
+  </div>`
+      : "";
+  const totalCobrado = recargo > 0 ? totalConRecargoDatafono(total) : total;
   const totalHtml =
-    lines.length > 1
+    lines.length > 1 || recargo > 0
       ? `<div class="row total">
-    <span>Total</span>
-    <span class="amount">${esc(formatCop(total))}</span>
+    <span>${recargo > 0 ? "Total cobrado" : "Total"}</span>
+    <span class="amount">${esc(formatCop(totalCobrado))}</span>
   </div>`
       : "";
 
@@ -206,6 +221,7 @@ body {
 </div>
 <div class="totals">
   ${rowsHtml}
+  ${recargoHtml}
   ${totalHtml}
   <div class="status-ok">✓ PAGO RECIBIDO</div>
 </div>

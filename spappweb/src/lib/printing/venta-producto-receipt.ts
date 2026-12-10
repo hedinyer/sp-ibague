@@ -1,7 +1,12 @@
 import type { VentaProductoRow } from "@/lib/actions/venta-producto-actions";
 import { formatConsecutivo } from "@/lib/caja/consecutivos";
+import {
+  interesDatafonoLabel,
+  totalConRecargoDatafono,
+} from "@/lib/payments/recargo-datafono";
 import { printHtmlInApp } from "@/lib/printing/print-html-in-app";
 import { formatCop } from "@/lib/utils/format";
+import { VENTA_MEDIO_PAGO_LABELS } from "@/lib/venta/medios-pago";
 
 function esc(s: string): string {
   return s
@@ -47,6 +52,15 @@ export async function buildVentaProductoReceiptHtml(
 
   const saldo = Math.max(0, venta.total - venta.montoPagado);
   const contado = saldo === 0;
+  const recargo = Number(venta.recargoDatafono ?? 0) || 0;
+  const totalCobrado =
+    recargo > 0 ? totalConRecargoDatafono(venta.montoPagado) : venta.montoPagado;
+  const medioLabel = VENTA_MEDIO_PAGO_LABELS[venta.medioPago] ?? venta.medioPago;
+  const recargoHtml =
+    recargo > 0
+      ? `<div class="row"><span>${esc(interesDatafonoLabel(venta.montoPagado))}</span><span class="amount">${esc(formatCop(recargo))}</span></div>
+         <div class="row"><span>Total cobrado</span><span class="amount">${esc(formatCop(totalCobrado))}</span></div>`
+      : "";
 
   const itemsHtml = venta.items
     .map((item) => {
@@ -278,6 +292,8 @@ body {
 <div class="totals">
   <div class="row"><span>Total</span><span class="amount">${esc(formatCop(venta.total))}</span></div>
   <div class="row"><span>Pagado</span><span class="amount">${esc(formatCop(venta.montoPagado))}</span></div>
+  <div class="row"><span>Medio</span><span>${esc(medioLabel)}</span></div>
+  ${recargoHtml}
   ${
     contado
       ? `<div class="status-ok">✓ PAGO DE CONTADO</div>`

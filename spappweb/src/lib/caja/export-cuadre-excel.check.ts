@@ -153,4 +153,38 @@ assert.equal(filasCero.length, 1);
 assert.equal(filasCero[0]?.pos, "000002");
 assert.equal(filasCero[0]?.efectivo, 0);
 
+// Datáfono: fila base + fila de interés 5% en BERAYCRE.
+const { filas: filasDatafono, totales: totDatafono } = buildCuadreExcelFilas({
+  montoApertura: 500_000,
+  detalle: [
+    {
+      id: "moto-1",
+      etiqueta: "Moto · SBR 150 · Wislenny",
+      medioLabel: "Datáfono",
+      monto: 2_650_000,
+      at: "2026-12-09T20:00:00.000Z",
+      recargoDatafono: 0,
+    },
+    {
+      id: "moto-2",
+      etiqueta: "Moto · SBR 150 · Wislenny",
+      medioLabel: "Datáfono",
+      monto: 2_650_000,
+      at: "2026-12-09T20:00:01.000Z",
+      recargoDatafono: 265_000,
+    },
+  ],
+  egresos: [],
+  movimientos: [],
+});
+assert.equal(filasDatafono.length, 3);
+assert.equal(filasDatafono[0]?.beraycre, 2_650_000);
+assert.equal(filasDatafono[1]?.beraycre, 2_650_000);
+assert.equal(
+  filasDatafono[2]?.descripcion,
+  "INTERES POR PAGO CON TARJETA DE CREDITO 5% (2,650,000)",
+);
+assert.equal(filasDatafono[2]?.beraycre, 265_000);
+assert.equal(totDatafono.beraycre, 5_565_000);
+
 console.log("export-cuadre-excel.check.ts: ok");

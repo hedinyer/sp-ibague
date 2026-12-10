@@ -25,7 +25,9 @@ import {
   type MedioPagoAdmin,
   type MultaPendienteResumen,
 } from "@/lib/pipeline/types";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import { formatCop } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { ImageFileField } from "@/components/ui/image-file-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -328,6 +330,10 @@ export function PaymentComprobanteDialog({
             medioPago: medioPagoAdmin,
             referencia: result.referencia,
             confirmadoAt: result.confirmadoAt,
+            recargoDatafono: recargoDatafonoParaMedio(
+              medioPagoAdmin,
+              montoNum,
+            ),
           };
           try {
             await printCreditoPagoReceipt(recibo);
@@ -505,6 +511,10 @@ export function PaymentComprobanteDialog({
               }}
               placeholder={sugeridoMonto ? String(sugeridoMonto) : "8000"}
               disabled={pending || ocrPending}
+            />
+            <RecargoDatafonoDesglose
+              medio={medioPagoAdmin}
+              base={Number(monto.replace(/\D/g, ""))}
             />
           </div>
 

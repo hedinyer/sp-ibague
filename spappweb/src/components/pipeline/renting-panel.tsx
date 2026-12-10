@@ -326,6 +326,10 @@ export function RentingPanel({ pipeline, userId }: RentingPanelProps) {
           : undefined,
       medioPago: last?.medio_pago_admin ?? "efectivo",
       referencia: last?.referencia ?? null,
+      recargoDatafono: pagosTarifa.reduce(
+        (s, p) => s + (Number(p.recargo_datafono ?? 0) || 0),
+        0,
+      ),
       confirmadoAt:
         last?.confirmado_at ??
         last?.created_at ??

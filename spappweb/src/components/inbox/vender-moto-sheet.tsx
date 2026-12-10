@@ -26,6 +26,7 @@ import {
 import type { BikeRow } from "@/lib/pipeline/types";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage-buckets";
 import { formatCop, parseCopInput } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Button } from "@/components/ui/button";
 import {
   ImageFileField,
@@ -329,6 +330,7 @@ export function VenderMotoSheet({
                       </Button>
                     ))}
                   </div>
+                  <RecargoDatafonoDesglose medio={medioPago} base={pagadoNum} />
                 </div>
                 {saldo != null && valorNum > 0 ? (
                   <p className="text-sm text-muted-foreground" role="status">

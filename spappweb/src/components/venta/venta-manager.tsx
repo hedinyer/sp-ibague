@@ -52,6 +52,7 @@ import {
   shareCotizacionWhatsApp,
   type VentaCartLine,
 } from "@/lib/printing/print-venta-cotizacion-client";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { formatCop, parseCopInput } from "@/lib/utils/format";
 import { getStoragePublicUrl } from "@/lib/utils/storage-urls";
 import { STORAGE_BUCKETS } from "@/lib/supabase/storage-buckets";
@@ -1367,6 +1368,10 @@ export function VentaManager({
               <p className="text-xs text-muted-foreground">
                 Solo efectivo entra al cuadre de caja.
               </p>
+              <RecargoDatafonoDesglose
+                medio={medioPago}
+                base={parseCopInput(montoPagado) ?? total}
+              />
             </div>
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Button

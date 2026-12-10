@@ -17,6 +17,8 @@ export interface CajaPagoConfirmadoRow {
   contexto: string | null;
   contextoLabel: string;
   confirmadoAt: string;
+  /** Recargo 5% Datáfono; no forma parte del abono. */
+  recargoDatafono?: number;
 }
 
 export interface CajaVisitaPendiente {
@@ -51,6 +53,8 @@ export interface CajaDetalleLinea {
   monto: number;
   at: string;
   soloFecha?: boolean;
+  /** Recargo 5% Datáfono acumulado/asociado a esta línea. */
+  recargoDatafono?: number;
 }
 
 export interface CajaEgresoRow {
@@ -184,6 +188,7 @@ export function buildCajaInforme(input: {
     monto: number;
     medio: string | null;
     at: string;
+    recargoDatafono?: number;
   }>;
   ventasMotoRaw?: Array<{
     id: string;
@@ -192,6 +197,7 @@ export function buildCajaInforme(input: {
     monto: number;
     medio: string | null;
     at: string;
+    recargoDatafono?: number;
   }>;
   pagosRaw: Array<{
     id: string;
@@ -201,6 +207,7 @@ export function buildCajaInforme(input: {
     medio_pago_admin: string | null;
     contexto_pago: string | null;
     confirmado_at: string;
+    recargo_datafono?: number;
   }>;
   /**
    * Todos los tiques de tienda del turno, anulados incluidos. La numeración se
@@ -239,6 +246,7 @@ export function buildCajaInforme(input: {
       contexto,
       contextoLabel,
       confirmadoAt: p.confirmado_at,
+      recargoDatafono: Number(p.recargo_datafono ?? 0) || 0,
     };
   });
 
@@ -290,7 +298,7 @@ export function buildCajaInforme(input: {
       countDavivienda += 1;
     } else {
       // datáfono / otros: no suman al cajón, sí al recaudado del día
-      pagosOtros += p.monto;
+      pagosOtros += p.monto + (p.recargoDatafono ?? 0);
     }
   }
 
@@ -312,7 +320,7 @@ export function buildCajaInforme(input: {
       ventasTransferDavivienda += v.monto;
       countDavivienda += 1;
     } else if (kind === "otro") {
-      ventasTransferOtros += v.monto;
+      ventasTransferOtros += v.monto + (v.recargoDatafono ?? 0);
     }
   }
   const totalNequi = pagosNequi + ventasTransferNequi;
@@ -352,6 +360,7 @@ export function buildCajaInforme(input: {
       medioLabel: medioLabel(v.medio),
       monto: v.monto,
       at: v.at,
+      recargoDatafono: v.recargoDatafono ?? 0,
     });
   }
 
@@ -365,6 +374,7 @@ export function buildCajaInforme(input: {
       medioLabel: medioLabel(v.medio),
       monto: v.monto,
       at: v.at,
+      recargoDatafono: v.recargoDatafono ?? 0,
     });
   }
 
@@ -376,6 +386,7 @@ export function buildCajaInforme(input: {
       medioLabel: p.medioLabel,
       monto: p.monto,
       at: p.confirmadoAt,
+      recargoDatafono: p.recargoDatafono ?? 0,
     });
   }
 

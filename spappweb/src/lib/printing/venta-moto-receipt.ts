@@ -1,4 +1,8 @@
 import type { VentaMotoRow } from "@/lib/actions/venta-moto-actions";
+import {
+  interesDatafonoLabel,
+  totalConRecargoDatafono,
+} from "@/lib/payments/recargo-datafono";
 import { CONTADO_TIPO_DOC_LABELS } from "@/lib/venta-contado/contado-cliente";
 import { printHtmlInApp } from "@/lib/printing/print-html-in-app";
 import { formatCop } from "@/lib/utils/format";
@@ -56,6 +60,13 @@ export async function buildVentaMotoReceiptHtml(
       : null;
   const contado = saldo === 0;
 
+  const recargo = Number(venta.recargoDatafono ?? 0) || 0;
+  const recargoHtml =
+    recargo > 0
+      ? `<div class="row"><span>${esc(interesDatafonoLabel(venta.montoPagado))}</span><span class="amount">${esc(formatCop(recargo))}</span></div>
+         <div class="row"><span>Total cobrado</span><span class="amount">${esc(formatCop(totalConRecargoDatafono(venta.montoPagado)))}</span></div>`
+      : "";
+
   let totalesHtml = "";
   if (venta.valorVenta != null) {
     totalesHtml = `
@@ -63,6 +74,7 @@ export async function buildVentaMotoReceiptHtml(
         <div class="row"><span>Precio moto</span><span class="amount">${esc(formatCop(venta.valorVenta))}</span></div>
         <div class="row"><span>Pagado</span><span class="amount">${esc(formatCop(venta.montoPagado))}</span></div>
         <div class="row"><span>Medio</span><span>${esc(VENTA_MEDIO_PAGO_LABELS[venta.medioPago])}</span></div>
+        ${recargoHtml}
         ${
           contado
             ? `<div class="status-ok">✓ PAGO DE CONTADO</div>`
@@ -286,6 +298,7 @@ if (typeof process !== "undefined" && process.argv[1]?.includes("venta-moto-rece
     valorVenta: 5_000_000,
     montoPagado: 2_000_000,
     medioPago: "efectivo",
+    recargoDatafono: 0,
     notas: null,
     createdAt: new Date().toISOString(),
     entregadaAt: null,

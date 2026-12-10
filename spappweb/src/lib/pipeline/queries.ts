@@ -388,7 +388,7 @@ export async function getClientPipeline(
       ? supabase
           .from("pagos")
           .select(
-            "id, user_moto_compra_id, user_id, monto, referencia, comprobante_url, contexto_pago, fecha_comprobante, confirmado_at, tarifa_objetivo_id, compra_producto_credito_id, estado, medio_pago_admin, cobro_grupo_id, created_at",
+            "id, user_moto_compra_id, user_id, monto, referencia, comprobante_url, contexto_pago, fecha_comprobante, confirmado_at, tarifa_objetivo_id, compra_producto_credito_id, estado, medio_pago_admin, cobro_grupo_id, created_at, recargo_datafono",
           )
           .eq("user_moto_compra_id", compraId)
           .eq("estado", "confirmado")

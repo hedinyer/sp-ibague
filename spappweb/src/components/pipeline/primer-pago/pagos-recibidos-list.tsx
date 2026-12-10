@@ -25,6 +25,7 @@ import {
 } from "@/lib/pipeline/types";
 import type { PrimerPagoConcepto } from "@/lib/payments/primer-pago-progress";
 import { formatCop, formatDate } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import {
@@ -138,6 +139,10 @@ export function PagosRecibidosList({
       medioPago: first.medio_pago_admin ?? "efectivo",
       referencia: first.referencia,
       confirmadoAt: first.confirmado_at ?? first.created_at,
+      recargoDatafono: group.pagos.reduce(
+        (s, p) => s + (Number(p.recargo_datafono ?? 0) || 0),
+        0,
+      ),
     };
     printCreditoPagoReceipt(recibo).catch(() => {
       toast.error("No se pudo abrir la impresión del recibo.");
@@ -388,6 +393,7 @@ function EditAbonoDialog({
                 label: MEDIO_PAGO_ADMIN_LABELS[m],
               }))}
             />
+            <RecargoDatafonoDesglose medio={medio} base={monto ?? 0} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="edit-abono-concepto">Concepto</Label>

@@ -19,6 +19,7 @@ import {
   CAJA_MEDIO_EGRESO_VALUES,
   isEfectivoFisico,
 } from "@/lib/caja/caja-medios";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import {
   actorKey,
   loadCajaCobroActores,
@@ -306,13 +307,15 @@ async function fetchSesionData(
     supabase
       .from("ventas_producto")
       .select(
-        "id, consecutivo, anulada_at, anulacion_motivo, cliente_nombre, monto_pagado, medio_pago, created_at, venta_producto_items(descripcion, inventario_productos(nombre))",
+        "id, consecutivo, anulada_at, anulacion_motivo, cliente_nombre, monto_pagado, medio_pago, recargo_datafono, created_at, venta_producto_items(descripcion, inventario_productos(nombre))",
       )
       .gte("created_at", diaInicio)
       .lt("created_at", diaFin),
     supabase
       .from("ventas_moto")
-      .select("id, cliente_nombre, modelo, monto_pagado, medio_pago, created_at")
+      .select(
+        "id, cliente_nombre, modelo, monto_pagado, medio_pago, recargo_datafono, created_at",
+      )
       .gte("created_at", diaInicio)
       .lt("created_at", diaFin),
     supabase
@@ -323,7 +326,7 @@ async function fetchSesionData(
     supabase
       .from("pagos")
       .select(
-        "id, user_id, user_moto_compra_id, monto, medio_pago_admin, contexto_pago, confirmado_at, confirmado_por, users(user, visitas(cliente_nombre))",
+        "id, user_id, user_moto_compra_id, monto, medio_pago_admin, contexto_pago, confirmado_at, confirmado_por, recargo_datafono, users(user, visitas(cliente_nombre))",
       )
       .eq("estado", "confirmado")
       .gte("confirmado_at", diaInicio)
@@ -572,6 +575,9 @@ async function fetchSesionData(
       monto: Number(v.monto_pagado ?? 0),
       medio: v.medio_pago ? String(v.medio_pago) : null,
       at: String(v.created_at),
+      recargoDatafono: Number(
+        (v as { recargo_datafono?: number }).recargo_datafono ?? 0,
+      ),
     })),
     // La auditoría de numeración incluye los tiques anulados: su número existe.
     tiquesRaw: tiques.map((v) => ({
@@ -589,6 +595,9 @@ async function fetchSesionData(
       monto: Number(v.monto_pagado ?? 0),
       medio: v.medio_pago ? String(v.medio_pago) : null,
       at: String(v.created_at),
+      recargoDatafono: Number(
+        (v as { recargo_datafono?: number }).recargo_datafono ?? 0,
+      ),
     })),
     pagosRaw: pagosRows.map((p) => ({
       id: String(p.id),
@@ -600,6 +609,9 @@ async function fetchSesionData(
         : null,
       contexto_pago: p.contexto_pago ? String(p.contexto_pago) : null,
       confirmado_at: String(p.confirmado_at),
+      recargo_datafono: Number(
+        (p as { recargo_datafono?: number }).recargo_datafono ?? 0,
+      ),
     })),
     egresosRaw: egresosRows.map((e) => ({
       id: String(e.id),
@@ -1278,7 +1290,7 @@ export async function registrarCobroVisitaDesdeCaja(
   const { data: pagos, error: pagosError } = await supabase
     .from("pagos")
     .select(
-      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario",
+      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario, recargo_datafono",
     )
     .eq("user_moto_compra_id", parsed.compraId)
     .eq("estado", "confirmado");
@@ -1315,6 +1327,10 @@ export async function registrarCobroVisitaDesdeCaja(
       fecha_comprobante: now,
       contexto_pago: "visita",
       notas_admin: "Cobro visita · registrado en caja",
+      recargo_datafono: recargoDatafonoParaMedio(
+        parsed.medioPagoAdmin,
+        faltante,
+      ),
     })
     .select("id")
     .single();

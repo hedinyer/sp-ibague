@@ -4,6 +4,7 @@ import type {
   CajaPagoConfirmadoRow,
 } from "@/lib/caja/caja-informe";
 import { classifyMedioPago } from "@/lib/caja/caja-medios";
+import { interesDatafonoLabel } from "@/lib/payments/recargo-datafono";
 
 /** Shape mínimo de movimiento; evita importar el action `"use server"`. */
 export type CuadreExcelMovimiento = {
@@ -323,26 +324,51 @@ export function buildCuadreExcelFilas(input: {
           ? "beraycre"
           : "efectivo";
     const { pos, descripcion } = extraerPosYDescripcion(linea.etiqueta);
+    const grupo = col === "efectivo" ? 2 : 3;
     eventos.push({
-      grupo: col === "efectivo" ? 2 : 3,
+      grupo,
       at: linea.at,
       fila: makeFila(descripcion, col, linea.monto, pos),
     });
+    const recargo = Number(linea.recargoDatafono ?? 0);
+    if (recargo > 0) {
+      eventos.push({
+        grupo,
+        at: linea.at,
+        fila: makeFila(interesDatafonoLabel(linea.monto), "beraycre", recargo),
+      });
+    }
   }
 
-  // Visitas cobradas en efectivo (no aparecen en `detalle`, sí suman a caja).
+  // Visitas: efectivo al cajón; datáfono/nequi/davivienda a su columna + recargo.
   for (const p of input.pagos ?? []) {
     if (p.contexto !== "visita" || p.monto <= 0) continue;
-    if (classifyMedioPago(p.medio) !== "efectivo") continue;
+    const kind = classifyMedioPago(p.medio);
     const label = [p.clienteNombre, p.contextoLabel]
       .filter(Boolean)
       .join(" · ")
       .toUpperCase();
+    const bucket = columnaMedioCuadre(p.medioLabel);
+    const col: CuadreExcelColumna =
+      kind === "efectivo"
+        ? "efectivo"
+        : bucket === "nequi"
+          ? "nequi"
+          : "beraycre";
+    const grupo = col === "efectivo" ? 2 : 3;
     eventos.push({
-      grupo: 2,
+      grupo,
       at: p.confirmadoAt,
-      fila: makeFila(label || "VISITA", "efectivo", p.monto),
+      fila: makeFila(label || "VISITA", col, p.monto),
     });
+    const recargo = Number(p.recargoDatafono ?? 0);
+    if (recargo > 0) {
+      eventos.push({
+        grupo,
+        at: p.confirmadoAt,
+        fila: makeFila(interesDatafonoLabel(p.monto), "beraycre", recargo),
+      });
+    }
   }
 
   eventos.sort((a, b) => {

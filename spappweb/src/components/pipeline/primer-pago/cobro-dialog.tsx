@@ -29,7 +29,9 @@ import {
   type PagoRow,
   type UserMotoCompraRow,
 } from "@/lib/pipeline/types";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import { formatCop } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { ImageFileField } from "@/components/ui/image-file-field";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -327,6 +329,10 @@ export function CobroPrimerPagoDialog({
             medioPago: medioPagoAdmin,
             referencia: result.referencia,
             confirmadoAt: result.confirmadoAt,
+            recargoDatafono: recargoDatafonoParaMedio(
+              medioPagoAdmin,
+              result.total,
+            ),
           };
           try {
             await printCreditoPagoReceipt(recibo);
@@ -489,6 +495,10 @@ export function CobroPrimerPagoDialog({
                 restanteTrasCobro > 0 &&
                 ` · Quedarán pendientes ${formatCop(restanteTrasCobro)}.`}
             </p>
+            <RecargoDatafonoDesglose
+              medio={medioPagoAdmin}
+              base={monto ?? 0}
+            />
           </div>
 
           {presencial ? (

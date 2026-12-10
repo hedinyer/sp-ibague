@@ -789,6 +789,8 @@ export interface PagoRow {
   contexto_pago: ContextoPago | null;
   cobro_grupo_id?: string | null;
   notas_admin: string | null;
+  /** Recargo 5% Datáfono; no abona al crédito. */
+  recargo_datafono?: number | null;
   created_at: string;
   updated_at: string;
 }

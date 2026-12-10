@@ -39,6 +39,7 @@ import {
   MEDIO_PAGO_ADMIN_OPTIONS,
 } from "@/lib/pipeline/types";
 import { formatCop, formatDate } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -366,6 +367,7 @@ function ConceptoAbonoSection({
       medioPago: abono.medio_pago_admin ?? "efectivo",
       referencia: abono.referencia,
       confirmadoAt: abono.confirmado_at ?? abono.created_at,
+      recargoDatafono: Number(abono.recargo_datafono ?? 0) || 0,
     };
     printCreditoPagoReceipt(recibo).catch(() => {
       toast.error("No se pudo abrir la impresión del recibo.");
@@ -652,6 +654,10 @@ function EditAbonoDialog({
                 value: m,
                 label: MEDIO_PAGO_ADMIN_LABELS[m],
               }))}
+            />
+            <RecargoDatafonoDesglose
+              medio={medio}
+              base={Number(monto.replace(/\D/g, ""))}
             />
           </div>
           <div className="flex flex-col gap-2">

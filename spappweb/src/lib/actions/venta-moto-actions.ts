@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import {
   CONTADO_TIPO_DOC,
   type ContadoClienteMatch,
@@ -85,6 +86,8 @@ export interface VentaMotoRow {
   valorVenta: number | null;
   montoPagado: number;
   medioPago: "efectivo" | "nequi" | "davivienda" | "datafono";
+  /** Recargo 5% Datáfono; no forma parte del abono. */
+  recargoDatafono: number;
   notas: string | null;
   createdAt: string;
   entregadaAt: string | null;
@@ -142,6 +145,7 @@ function toRow(raw: Record<string, unknown>): VentaMotoRow {
       }
       return "efectivo";
     })(),
+    recargoDatafono: Number(raw.recargo_datafono ?? 0) || 0,
     notas: raw.notas ? String(raw.notas) : null,
     createdAt: String(raw.created_at),
     entregadaAt: raw.entregada_at ? String(raw.entregada_at) : null,
@@ -155,7 +159,7 @@ function toRow(raw: Record<string, unknown>): VentaMotoRow {
 }
 
 const VENTA_MOTO_SELECT =
-  "id, bike_id, modelo, color, placa, chasis, cliente_nombre, cliente_cedula, cliente_celular, cliente_tipo_documento, cliente_direccion, cliente_correo, cliente_foto_url, cuota_inicial, valor_venta, monto_pagado, medio_pago, notas, created_at, entregada_at, bike_table(imagen_url)";
+  "id, bike_id, modelo, color, placa, chasis, cliente_nombre, cliente_cedula, cliente_celular, cliente_tipo_documento, cliente_direccion, cliente_correo, cliente_foto_url, cuota_inicial, valor_venta, monto_pagado, medio_pago, recargo_datafono, notas, created_at, entregada_at, bike_table(imagen_url)";
 
 export async function saveVentaMoto(input: VentaMotoInput): Promise<VentaMotoRow> {
   await requirePermiso("contado.vender");
@@ -178,6 +182,12 @@ export async function saveVentaMoto(input: VentaMotoInput): Promise<VentaMotoRow
     throw new Error("La moto seleccionada no tiene stock.");
   }
 
+  const montoPagado = parsed.montoPagado ?? 0;
+  const recargoDatafono = recargoDatafonoParaMedio(
+    parsed.medioPago,
+    montoPagado,
+  );
+
   const { data, error } = await supabase
     .from("ventas_moto")
     .insert({
@@ -195,8 +205,9 @@ export async function saveVentaMoto(input: VentaMotoInput): Promise<VentaMotoRow
       cliente_foto_url: parsed.clienteFotoUrl ?? null,
       cuota_inicial: parsed.cuotaInicial ?? null,
       valor_venta: parsed.valorVenta ?? null,
-      monto_pagado: parsed.montoPagado ?? 0,
+      monto_pagado: montoPagado,
       medio_pago: parsed.medioPago,
+      recargo_datafono: recargoDatafono,
       notas: parsed.notas || null,
     })
     .select(VENTA_MOTO_SELECT)
@@ -400,6 +411,9 @@ export async function updateVentaMoto(
     throw new Error(fetchError?.message ?? "Venta no encontrada.");
   }
 
+  const medioActual = String(
+    (current as { medio_pago?: string }).medio_pago ?? "efectivo",
+  );
   const { data, error } = await supabase
     .from("ventas_moto")
     .update({
@@ -417,6 +431,10 @@ export async function updateVentaMoto(
       chasis: parsed.chasis || null,
       valor_venta: parsed.valorVenta ?? null,
       monto_pagado: parsed.montoPagado,
+      recargo_datafono: recargoDatafonoParaMedio(
+        medioActual,
+        parsed.montoPagado,
+      ),
       placa: parsed.placa,
       notas: parsed.notas || null,
     })

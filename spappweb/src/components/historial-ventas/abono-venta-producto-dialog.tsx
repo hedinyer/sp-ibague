@@ -14,6 +14,7 @@ import {
 } from "@/lib/venta/medios-pago";
 import { printVentaProductoReceipt } from "@/lib/printing/venta-producto-receipt";
 import { formatCop } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -178,6 +179,7 @@ function AbonoForm({
           <p className="text-xs text-muted-foreground">
             Solo efectivo entra al cuadre de la caja de hoy.
           </p>
+          <RecargoDatafonoDesglose medio={medioPago} base={parseMonto(monto)} />
         </div>
       </div>
 

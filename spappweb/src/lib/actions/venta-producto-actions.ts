@@ -11,6 +11,7 @@ import { motivoBloqueoAnularTique } from "@/lib/caja/anular-tique-sesion";
 import { cotizacionVencida, numeroCotizacion } from "@/lib/cotizacion/format";
 import { requireAdminSession } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import {
   VENTA_MEDIO_PAGO_VALUES,
   type VentaMedioPago,
@@ -88,6 +89,8 @@ export interface VentaProductoRow {
   total: number;
   montoPagado: number;
   medioPago: VentaMedioPago;
+  /** Recargo 5% Datáfono acumulado; no forma parte del abono. */
+  recargoDatafono: number;
   notas: string | null;
   createdAt: string;
   items: VentaProductoItemRow[];
@@ -114,7 +117,7 @@ interface ResolvedLine {
 }
 
 const VENTA_PRODUCTO_SELECT =
-  "id, consecutivo, anulada_at, anulada_por, anulacion_motivo, cliente_nombre, cliente_cedula, cliente_celular, total, monto_pagado, medio_pago, notas, created_at";
+  "id, consecutivo, anulada_at, anulada_por, anulacion_motivo, cliente_nombre, cliente_cedula, cliente_celular, total, monto_pagado, medio_pago, recargo_datafono, notas, created_at";
 
 /** Anula un tique sin borrarlo: conserva el consecutivo y deja el motivo. */
 async function anularVentaPorError(
@@ -179,6 +182,7 @@ function toVentaRow(
     total: Number(raw.total),
     montoPagado: Number(raw.monto_pagado ?? 0),
     medioPago: parseMedioPago(raw.medio_pago),
+    recargoDatafono: Number(raw.recargo_datafono ?? 0) || 0,
     notas: raw.notas ? String(raw.notas) : null,
     createdAt: String(raw.created_at),
     items,
@@ -350,7 +354,7 @@ async function enrichVentasConClienteMoto(
 }
 
 const VENTA_PRODUCTO_CON_ITEMS_SELECT =
-  "id, consecutivo, anulada_at, anulada_por, anulacion_motivo, cliente_nombre, cliente_cedula, cliente_celular, total, monto_pagado, medio_pago, notas, created_at, venta_producto_items(id, producto_id, cantidad, precio_unitario, subtotal, ubicacion, tipo, descripcion, inventario_productos(sku, nombre))";
+  "id, consecutivo, anulada_at, anulada_por, anulacion_motivo, cliente_nombre, cliente_cedula, cliente_celular, total, monto_pagado, medio_pago, recargo_datafono, notas, created_at, venta_producto_items(id, producto_id, cantidad, precio_unitario, subtotal, ubicacion, tipo, descripcion, inventario_productos(sku, nombre))";
 
 function mapVentaProductoConItems(
   raw: Record<string, unknown>,
@@ -616,6 +620,11 @@ export async function saveVentaProducto(
         .join(" · ")
     : parsed.notas;
 
+  const recargoDatafono = recargoDatafonoParaMedio(
+    parsed.medioPago,
+    montoPagado,
+  );
+
   const { data: ventaRaw, error: ventaError } = await supabase
     .from("ventas_producto")
     .insert({
@@ -625,6 +634,7 @@ export async function saveVentaProducto(
       total,
       monto_pagado: montoPagado,
       medio_pago: parsed.medioPago,
+      recargo_datafono: recargoDatafono,
       notas: notasConCotizacion || null,
     })
     .select(VENTA_PRODUCTO_SELECT)
@@ -820,7 +830,7 @@ export async function addAbonoVentaProducto(
   const { data: current, error: fetchError } = await supabase
     .from("ventas_producto")
     .select(
-      "id, consecutivo, anulada_at, anulada_por, anulacion_motivo, cliente_nombre, cliente_cedula, cliente_celular, total, monto_pagado, medio_pago, notas, created_at, venta_producto_items(id, producto_id, cantidad, precio_unitario, subtotal, ubicacion, tipo, descripcion, inventario_productos(sku, nombre))",
+      "id, consecutivo, anulada_at, anulada_por, anulacion_motivo, cliente_nombre, cliente_cedula, cliente_celular, total, monto_pagado, medio_pago, recargo_datafono, notas, created_at, venta_producto_items(id, producto_id, cantidad, precio_unitario, subtotal, ubicacion, tipo, descripcion, inventario_productos(sku, nombre))",
     )
     .eq("id", parsed.id)
     .single();
@@ -847,6 +857,12 @@ export async function addAbonoVentaProducto(
   }
 
   const nuevoPagado = montoPagado + parsed.monto;
+  const recargoAbono = recargoDatafonoParaMedio(
+    parsed.medioPago,
+    parsed.monto,
+  );
+  const recargoPrevio = Number(current.recargo_datafono ?? 0) || 0;
+  const nuevoRecargo = recargoPrevio + recargoAbono;
   const abonoNota = `Abono ${new Intl.DateTimeFormat("es-CO", {
     dateStyle: "short",
     timeStyle: "short",
@@ -878,7 +894,11 @@ export async function addAbonoVentaProducto(
 
   const { data: updated, error: updateError } = await supabase
     .from("ventas_producto")
-    .update({ monto_pagado: nuevoPagado, notas })
+    .update({
+      monto_pagado: nuevoPagado,
+      recargo_datafono: nuevoRecargo,
+      notas,
+    })
     .eq("id", parsed.id)
     .is("anulada_at", null)
     .select(VENTA_PRODUCTO_SELECT)
@@ -903,7 +923,11 @@ export async function addAbonoVentaProducto(
     if (movError) {
       await supabase
         .from("ventas_producto")
-        .update({ monto_pagado: montoPagado, notas: notasPrevias })
+        .update({
+          monto_pagado: montoPagado,
+          recargo_datafono: recargoPrevio,
+          notas: notasPrevias,
+        })
         .eq("id", parsed.id);
       throw new Error(movError.message);
     }

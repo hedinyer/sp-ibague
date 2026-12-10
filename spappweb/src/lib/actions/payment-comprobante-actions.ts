@@ -34,6 +34,7 @@ import type {
 } from "@/lib/pipeline/types";
 import { BANCO_ORIGEN_LABELS } from "@/lib/pipeline/types";
 import { recalcularTarifasProductoCredito } from "@/lib/payments/tarifas-producto-credito";
+import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import { assertClaveAccionesCliente } from "@/lib/actions/clientes-clave-actions";
 import { registrarCajaCobroActor } from "@/lib/caja/caja-cobro-actor";
 
@@ -188,7 +189,7 @@ async function assertConceptoNoCubierto(
   const { data: pagos, error: pagosError } = await supabase
     .from("pagos")
     .select(
-      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario",
+      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario, recargo_datafono",
     )
     .eq("user_moto_compra_id", compraId)
     .eq("estado", "confirmado");
@@ -494,6 +495,10 @@ export async function confirmPagoConComprobante(
         : null,
       contexto_pago: parsed.contexto,
       notas_admin: notasAdmin,
+      recargo_datafono: recargoDatafonoParaMedio(
+        parsed.medioPagoAdmin,
+        parsed.monto,
+      ),
     })
     .select("id")
     .single();
@@ -824,6 +829,10 @@ export async function updatePagoAbono(input: {
       medio_pago_admin: parsed.medioPagoAdmin,
       medio_pago_usuario: medioPagoUsuarioFromAdmin(parsed.medioPagoAdmin),
       contexto_pago: parsed.contexto,
+      recargo_datafono: recargoDatafonoParaMedio(
+        parsed.medioPagoAdmin,
+        parsed.monto,
+      ),
     })
     .eq("id", parsed.pagoId);
 
@@ -1436,7 +1445,7 @@ export async function cerrarPrimerPago(input: {
   const { data: pagos, error: pagosError } = await supabase
     .from("pagos")
     .select(
-      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario, cobro_grupo_id",
+      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario, cobro_grupo_id, recargo_datafono",
     )
     .eq("user_moto_compra_id", parsed.compraId)
     .eq("estado", "confirmado");
@@ -1606,7 +1615,7 @@ export async function registrarCobroPrimerPago(
   const { data: pagos, error: pagosError } = await supabase
     .from("pagos")
     .select(
-      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario, cobro_grupo_id",
+      "id, monto, contexto_pago, estado, medio_pago_admin, user_moto_compra_id, user_id, referencia, comprobante_url, origen, reportado_at, confirmado_at, confirmado_por, fecha_comprobante, tarifa_objetivo_id, notas_admin, created_at, updated_at, dias_cubiertos, medio_pago_usuario, cobro_grupo_id, recargo_datafono",
     )
     .eq("user_moto_compra_id", parsed.compraId)
     .eq("estado", "confirmado");
@@ -1732,6 +1741,10 @@ export async function registrarCobroPrimerPago(
         contexto_pago: part.contexto,
         notas_admin: notasAdmin,
         cobro_grupo_id: cobroGrupoId,
+        recargo_datafono: recargoDatafonoParaMedio(
+          parsed.medioPagoAdmin,
+          part.monto,
+        ),
       })
       .select("id")
       .single();
