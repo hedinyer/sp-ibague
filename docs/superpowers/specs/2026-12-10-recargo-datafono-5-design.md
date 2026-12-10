@@ -54,7 +54,10 @@ Constraints / reglas de aplicación:
 
 - `recargo_datafono >= 0`.
 - Si `medio_pago` / `medio_pago_admin` ≠ `datafono` → debe quedar 0 (enforce en server actions; opcional check en DB si es práctico).
-- Abonos a tique de tienda: el recargo del abono se acumula o se registra de forma que el cuadre pueda emitir la línea de interés del abono sin mezclarlo con el abono al saldo del tique. Detalle de implementación: preferir sumar `recargo_datafono` en la venta cuando el abono es datáfono, o registrar el recargo del abono en el mismo registro de forma auditable; el saldo del tique solo avanza por la base del abono.
+- Abonos a tique de tienda (`addAbonoVentaProducto`):
+  - `monto_pagado` del tique aumenta solo por la **base** del abono.
+  - Si el abono es Datáfono, se **suma** `calcularRecargoDatafono(baseAbono)` a `ventas_producto.recargo_datafono`.
+  - El cuadre emite la fila de interés a partir del `recargo_datafono` acumulado de esa venta (una línea de interés por venta con recargo > 0), sin mezclar el recargo dentro del monto del producto.
 
 No se cambia el CHECK de medios (`datafono` ya existe).
 
