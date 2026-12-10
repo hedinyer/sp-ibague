@@ -330,7 +330,10 @@ export function VenderMotoSheet({
                       </Button>
                     ))}
                   </div>
-                  <RecargoDatafonoDesglose medio={medioPago} base={pagadoNum} />
+                  <RecargoDatafonoDesglose
+                    medio={medioPago}
+                    base={pagadoNum > 0 ? pagadoNum : valorNum}
+                  />
                 </div>
                 {saldo != null && valorNum > 0 ? (
                   <p className="text-sm text-muted-foreground" role="status">
