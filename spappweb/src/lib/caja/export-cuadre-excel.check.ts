@@ -187,4 +187,34 @@ assert.equal(
 assert.equal(filasDatafono[2]?.beraycre, 265_000);
 assert.equal(totDatafono.beraycre, 5_565_000);
 
+// Visita ya en detalle: no se duplica desde pagos.
+const { filas: filasVisita, totales: totVisita } = buildCuadreExcelFilas({
+  montoApertura: 0,
+  detalle: [
+    {
+      id: "visita-1",
+      etiqueta: "Juan Manuel · Visita domiciliaria",
+      medioLabel: "Efectivo",
+      monto: 50_000,
+      at: "2026-12-10T15:00:00.000Z",
+    },
+  ],
+  egresos: [],
+  movimientos: [],
+  pagos: [
+    {
+      id: "visita-1",
+      clienteNombre: "Juan Manuel",
+      monto: 50_000,
+      medio: "efectivo",
+      medioLabel: "Efectivo",
+      contexto: "visita",
+      contextoLabel: "Visita domiciliaria",
+      confirmadoAt: "2026-12-10T15:00:00.000Z",
+    },
+  ],
+});
+assert.equal(filasVisita.length, 1);
+assert.equal(totVisita.efectivo, 50_000);
+
 console.log("export-cuadre-excel.check.ts: ok");

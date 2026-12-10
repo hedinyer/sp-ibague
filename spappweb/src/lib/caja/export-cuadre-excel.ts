@@ -340,9 +340,12 @@ export function buildCuadreExcelFilas(input: {
     }
   }
 
-  // Visitas: efectivo al cajón; datáfono/nequi/davivienda a su columna + recargo.
+  // Visitas que aún no están en detalle (legado / cuadres sin visita en detalle).
+  // Si ya vienen en detalle, no se duplican.
+  const idsEnDetalle = new Set(input.detalle.map((linea) => linea.id));
   for (const p of input.pagos ?? []) {
     if (p.contexto !== "visita" || p.monto <= 0) continue;
+    if (idsEnDetalle.has(p.id)) continue;
     const kind = classifyMedioPago(p.medio);
     const label = [p.clienteNombre, p.contextoLabel]
       .filter(Boolean)

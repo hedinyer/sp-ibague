@@ -1,7 +1,8 @@
 /**
  * Caja compartida del punto de venta (Ibagué).
  * Por ahora solo adminIbague; cuando haya más cajeros, agrégalos aquí.
- * Ven el efectivo que registra cualquiera del grupo (sin visitas ni transferencias).
+ * Ven el efectivo (y transferencias) que registra cualquiera del grupo,
+ * incluidas visitas domiciliarias cobradas en el mostrador.
  */
 
 export const CAJA_PUNTO_USER_IDS = [1] as const;
@@ -68,14 +69,16 @@ export function cajaPuntoActorLabel(
 
 /**
  * Un cobro del punto aparece en el informe de caja si lo registró alguien
- * del grupo y no es visita. El medio (efectivo/nequi/davivienda) no filtra
- * visibilidad: solo el efectivo físico suma al cajón (`isEfectivoFisico`).
+ * del grupo (tarifas, primer pago, etc.). Las visitas domiciliarias siempre
+ * entran: son efectivo/transferencia del día que debe cuadrar el cajón.
+ * El medio no filtra visibilidad: solo el efectivo físico suma al cajón
+ * (`isEfectivoFisico`).
  */
 export function cobroEntraCajaPunto(input: {
   contexto?: string | null | undefined;
   actor: CajaCobroActor | null | undefined;
 }): boolean {
-  if ((input.contexto ?? "").trim().toLowerCase() === "visita") return false;
+  if ((input.contexto ?? "").trim().toLowerCase() === "visita") return true;
   return isCajaPuntoActor(input.actor);
 }
 

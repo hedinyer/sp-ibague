@@ -55,7 +55,16 @@ assert.equal(
     contexto: "visita",
     actor: { userId: 1, usuario: "adminIbague" },
   }),
-  false,
+  true,
+  "visitas domiciliarias del punto sí entran a caja",
+);
+assert.equal(
+  cobroEntraCajaPunto({
+    contexto: "visita",
+    actor: null,
+  }),
+  true,
+  "visitas entran aunque no haya actor (cuadre del día)",
 );
 assert.equal(
   cobroEntraCajaPunto({

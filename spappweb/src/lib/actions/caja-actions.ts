@@ -34,7 +34,6 @@ import {
   actorDesdeConfirmadoPor,
   cajaPuntoActorLabel,
   cobroEntraCajaPunto,
-  isCajaPuntoSession,
   isCajaPuntoUserId,
   mergeActor,
   type CajaCobroActor,
@@ -753,8 +752,7 @@ async function loadSesionStateFromRaw(
 export async function getCajaSesionHoy(): Promise<CajaSesionState | null> {
   await requirePermiso("caja.ver");
 
-  const session = await requireAdminSession();
-  const incluirVisitas = !isCajaPuntoSession(session);
+  await requireAdminSession();
   const supabase = createAdminClient();
   const fecha = todayBogota();
 
@@ -767,7 +765,8 @@ export async function getCajaSesionHoy(): Promise<CajaSesionState | null> {
   if (error) throw new Error(error.message);
   if (!data) return null;
 
-  return loadSesionStateFromRaw(data as Record<string, unknown>, incluirVisitas);
+  // Visitas domiciliarias cobradas en mostrador entran al cuadre del punto.
+  return loadSesionStateFromRaw(data as Record<string, unknown>, true);
 }
 
 /**
@@ -838,8 +837,7 @@ export async function getCajaSesionById(
 ): Promise<CajaSesionState | null> {
   await requirePermiso("caja.ver");
 
-  const session = await requireAdminSession();
-  const incluirVisitas = !isCajaPuntoSession(session);
+  await requireAdminSession();
   const id = z.string().uuid().parse(sesionId);
   const supabase = createAdminClient();
 
@@ -852,7 +850,7 @@ export async function getCajaSesionById(
   if (error) throw new Error(error.message);
   if (!data) return null;
 
-  return loadSesionStateFromRaw(data as Record<string, unknown>, incluirVisitas);
+  return loadSesionStateFromRaw(data as Record<string, unknown>, true);
 }
 
 type CajaPuntoCuadre = {
