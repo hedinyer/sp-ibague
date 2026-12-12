@@ -667,7 +667,11 @@ export async function eliminarPagoConClave(input: {
 
   if (deleteError) return { ok: false, error: deleteError.message };
 
-  if (compraId && pago.contexto_pago === "tarifa") {
+  if (
+    compraId &&
+    (pago.contexto_pago === "tarifa" ||
+      pago.contexto_pago === "cuota_adelantada")
+  ) {
     try {
       await recompactarPagosTarifaCompra(supabase, compraId);
     } catch (err) {

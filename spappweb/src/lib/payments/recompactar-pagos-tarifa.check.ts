@@ -44,4 +44,15 @@ assert(
   "parcial futura → pendiente",
 );
 
+// Fantasma: cuota marcada pagada sin apps restantes → al reset debe vencida.
+assert(
+  estadoTrasAplicaciones({
+    sumAplicado: 0,
+    montoEsperado: 42_000,
+    fechaVencimiento: "2026-12-10",
+    hoyBogota: "2026-12-12",
+  }) === "vencida",
+  "fantasma sin apps y fecha pasada → vencida",
+);
+
 console.log("recompactar-pagos-tarifa.check OK");
