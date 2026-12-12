@@ -4,6 +4,7 @@ import { requirePermiso } from "@/lib/auth/acceso";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/auth/session";
+import { isEfectivoFisico } from "@/lib/caja/caja-medios";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import {
@@ -295,13 +296,29 @@ const abonoSchema = z.object({
   monto: z.number().int().positive("El abono debe ser mayor a cero."),
 });
 
+async function cajaAbiertaHoy(
+  supabase: ReturnType<typeof createAdminClient>,
+): Promise<{ id: string; openedAt: string } | null> {
+  const fecha = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+  }).format(new Date());
+  const { data, error } = await supabase
+    .from("caja_sesiones")
+    .select("id, opened_at, closed_at")
+    .eq("fecha", fecha)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data || data.closed_at) return null;
+  return { id: String(data.id), openedAt: String(data.opened_at) };
+}
+
 export async function addAbonoVentaMoto(
   id: string,
   monto: number,
 ): Promise<VentaMotoRow> {
   await requirePermiso("contado.abonar");
 
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const parsed = abonoSchema.parse({ id, monto });
   const supabase = createAdminClient();
 
@@ -329,7 +346,23 @@ export async function addAbonoVentaMoto(
   }
 
   const abonoNota = `Abono ${new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date())}: $${parsed.monto.toLocaleString("es-CO")}`;
-  const notas = row.notas ? `${row.notas}\n${abonoNota}` : abonoNota;
+  const notasPrevias = row.notas;
+  const notas = notasPrevias ? `${notasPrevias}\n${abonoNota}` : abonoNota;
+
+  // Igual que tienda: la caja solo mira created_at de la venta. Un abono en
+  // efectivo de otro día se registra como entrada de la sesión abierta.
+  const caja = await cajaAbiertaHoy(supabase);
+  const createdAt = new Date(row.createdAt).getTime();
+  const ventaEnSesion =
+    caja != null && createdAt >= new Date(caja.openedAt).getTime();
+  const ventaYaCuentaEfectivo =
+    ventaEnSesion && isEfectivoFisico(row.medioPago);
+  const abonoEfectivo = isEfectivoFisico(row.medioPago);
+  const registrarEntrada = abonoEfectivo && !ventaYaCuentaEfectivo;
+
+  if (abonoEfectivo && !caja) {
+    throw new Error("Abre la caja para registrar un abono en efectivo.");
+  }
 
   const { data, error } = await supabase
     .from("ventas_moto")
@@ -340,8 +373,29 @@ export async function addAbonoVentaMoto(
 
   if (error) throw new Error(error.message);
 
+  if (registrarEntrada && caja) {
+    const nombre = row.clienteNombre.trim() || "cliente";
+    const modelo = row.modelo.trim() || "Moto";
+    const concepto = `Abono moto · ${modelo} · ${nombre}`.slice(0, 180);
+    const { error: movError } = await supabase.from("caja_movimientos").insert({
+      sesion_id: caja.id,
+      tipo: "entrada",
+      monto: parsed.monto,
+      concepto,
+      created_by: session.userId ?? null,
+    });
+    if (movError) {
+      await supabase
+        .from("ventas_moto")
+        .update({ monto_pagado: row.montoPagado, notas: notasPrevias })
+        .eq("id", parsed.id);
+      throw new Error(movError.message);
+    }
+  }
+
   revalidatePath("/inbox");
   revalidatePath("/venta-contado");
+  revalidatePath("/caja");
   return toRow(data as Record<string, unknown>);
 }
 

@@ -1,0 +1,18 @@
+---
+description: Al borrar pagos de tarifa, recompactar cuotas sin huecos
+alwaysApply: true
+---
+
+# Pagos de tarifa — sin saltos tras borrar
+
+Si se elimina un pago `contexto_pago = tarifa`, no basta con soltar las
+cuotas que tocaba. Los pagos restantes pueden quedar aplicados a periodos
+posteriores y dejan **vencidas en el medio** (pagada → vencida → pagada).
+
+## Qué hacer
+
+1. Usar `recompactarPagosTarifaCompra` (ya lo llama `eliminarPagoConClave`).
+2. Limpia `tarifa_objetivo_id` y reaplica los pagos `tarifa` de la compra
+   por `confirmado_at` ASC vía `aplicar_pago_confirmado`.
+3. No recompactar a mano en scripts ad-hoc salvo reparación puntual; el
+   camino de producto es la action de borrado.

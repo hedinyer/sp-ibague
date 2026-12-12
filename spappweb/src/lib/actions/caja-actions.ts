@@ -99,6 +99,36 @@ function medioLabel(medio: string | null): string {
   return medio;
 }
 
+/** `Abono moto · {modelo} · {cliente}` (también tolera legado `· {cliente} · {placa}`). */
+function parseAbonoMotoConcepto(concepto: string): {
+  modelo: string | null;
+  clienteNombre: string | null;
+} {
+  const rest = concepto.replace(/^Abono moto\s*·\s*/i, "").trim();
+  const parts = rest
+    .split("·")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return { modelo: null, clienteNombre: null };
+  }
+  if (parts.length === 1) {
+    return { modelo: null, clienteNombre: parts[0] };
+  }
+  const last = parts[parts.length - 1] ?? "";
+  const looksLikePlaca = /^[A-Z]{2,3}\d{2,3}[A-Z]$/i.test(last);
+  if (looksLikePlaca) {
+    return {
+      modelo: null,
+      clienteNombre: parts.slice(0, -1).join(" · ") || null,
+    };
+  }
+  return {
+    modelo: parts[0] || null,
+    clienteNombre: parts.slice(1).join(" · ") || null,
+  };
+}
+
 function resolveClienteNombre(raw: {
   users?:
     | {
@@ -477,14 +507,14 @@ async function fetchSesionData(
     }
     return sum + Number(v.monto_pagado ?? 0);
   }, 0);
-  const ventasMoto = vmRows.reduce((sum, v) => {
+  const ventasMotoBase = vmRows.reduce((sum, v) => {
     if (!isEfectivoFisico(v.medio_pago ? String(v.medio_pago) : "efectivo")) {
       return sum;
     }
     return sum + Number(v.monto_pagado ?? 0);
   }, 0);
 
-  const movimientos: CajaMovimientoRow[] = (movRes.data ?? [])
+  const movimientosAll: CajaMovimientoRow[] = (movRes.data ?? [])
     .filter((m) => {
       if (!filtroPunto) return true;
       return isCajaPuntoUserId(
@@ -499,6 +529,29 @@ async function fetchSesionData(
       createdAt: String(m.created_at),
       usuario: resolveUsuarioMovimiento(m),
     }));
+
+  // Abonos de moto de otro día se guardan como entrada, pero en el cuadre
+  // deben verse como cobro de moto (Vender · motos + Detalle), no como
+  // movimiento manual. Formato: "Abono moto · {modelo} · {cliente}".
+  const abonosMoto = movimientosAll.filter(
+    (m) => m.tipo === "entrada" && /^Abono moto\b/i.test(m.concepto),
+  );
+  const abonosMotoIds = new Set(abonosMoto.map((m) => m.id));
+  const movimientos = movimientosAll.filter((m) => !abonosMotoIds.has(m.id));
+  const abonosMotoMonto = abonosMoto.reduce((sum, m) => sum + m.monto, 0);
+  const ventasMoto = ventasMotoBase + abonosMotoMonto;
+  const ventasMotoAbonoRaw = abonosMoto.map((m) => {
+    const parsed = parseAbonoMotoConcepto(m.concepto);
+    return {
+      id: `abono-moto-${m.id}`,
+      clienteNombre: parsed.clienteNombre,
+      modelo: parsed.modelo,
+      monto: m.monto,
+      medio: "efectivo",
+      at: m.createdAt,
+      recargoDatafono: 0,
+    };
+  });
 
   const entradas = movimientos
     .filter((m) => m.tipo === "entrada")
@@ -587,17 +640,20 @@ async function fetchSesionData(
     hastaSesionAnterior: tiqueAnteriorRes.data?.consecutivo
       ? Number(tiqueAnteriorRes.data.consecutivo)
       : null,
-    ventasMotoRaw: vmRows.map((v) => ({
-      id: String(v.id),
-      clienteNombre: v.cliente_nombre ? String(v.cliente_nombre) : null,
-      modelo: v.modelo ? String(v.modelo) : null,
-      monto: Number(v.monto_pagado ?? 0),
-      medio: v.medio_pago ? String(v.medio_pago) : null,
-      at: String(v.created_at),
-      recargoDatafono: Number(
-        (v as { recargo_datafono?: number }).recargo_datafono ?? 0,
-      ),
-    })),
+    ventasMotoRaw: [
+      ...vmRows.map((v) => ({
+        id: String(v.id),
+        clienteNombre: v.cliente_nombre ? String(v.cliente_nombre) : null,
+        modelo: v.modelo ? String(v.modelo) : null,
+        monto: Number(v.monto_pagado ?? 0),
+        medio: v.medio_pago ? String(v.medio_pago) : null,
+        at: String(v.created_at),
+        recargoDatafono: Number(
+          (v as { recargo_datafono?: number }).recargo_datafono ?? 0,
+        ),
+      })),
+      ...ventasMotoAbonoRaw,
+    ],
     pagosRaw: pagosRows.map((p) => ({
       id: String(p.id),
       user_id: Number(p.user_id),
@@ -679,7 +735,7 @@ async function fetchSesionData(
       entradas,
       salidas,
       cantidadVentasProducto: vpRows.length,
-      cantidadVentasMoto: vmRows.length,
+      cantidadVentasMoto: vmRows.length + abonosMoto.length,
     },
     movimientos,
     egresos: informe.egresosDetalle,

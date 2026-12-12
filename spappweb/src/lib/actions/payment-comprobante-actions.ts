@@ -34,6 +34,7 @@ import type {
 } from "@/lib/pipeline/types";
 import { BANCO_ORIGEN_LABELS } from "@/lib/pipeline/types";
 import { recalcularTarifasProductoCredito } from "@/lib/payments/tarifas-producto-credito";
+import { recompactarPagosTarifaCompra } from "@/lib/payments/recompactar-pagos-tarifa";
 import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import { assertClaveAccionesCliente } from "@/lib/actions/clientes-clave-actions";
 import { registrarCajaCobroActor } from "@/lib/caja/caja-cobro-actor";
@@ -641,7 +642,7 @@ export async function eliminarPagoConClave(input: {
   const { data: pago, error: pagoError } = await supabase
     .from("pagos")
     .select(
-      "id, user_id, estado, contexto_pago, compra_producto_credito_id, referencia, monto",
+      "id, user_id, estado, contexto_pago, compra_producto_credito_id, user_moto_compra_id, referencia, monto",
     )
     .eq("id", parsed.pagoId)
     .eq("user_id", parsed.userId)
@@ -653,20 +654,10 @@ export async function eliminarPagoConClave(input: {
     return { ok: false, error: "Solo se pueden eliminar pagos confirmados." };
   }
 
-  const { data: aplicaciones, error: appsError } = await supabase
-    .from("pago_tarifa_aplicaciones")
-    .select("tarifa_id")
-    .eq("pago_id", parsed.pagoId);
-
-  if (appsError) return { ok: false, error: appsError.message };
-
-  const tarifaIds = [
-    ...new Set(
-      (aplicaciones ?? [])
-        .map((a) => a.tarifa_id as string)
-        .filter(Boolean),
-    ),
-  ];
+  const compraId =
+    typeof pago.user_moto_compra_id === "string"
+      ? pago.user_moto_compra_id
+      : null;
 
   const { error: deleteError } = await supabase
     .from("pagos")
@@ -676,61 +667,17 @@ export async function eliminarPagoConClave(input: {
 
   if (deleteError) return { ok: false, error: deleteError.message };
 
-  if (tarifaIds.length > 0) {
-    const hoyBogota = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Bogota",
-    }).format(new Date());
-
-    const { data: tarifas, error: tarifasError } = await supabase
-      .from("tarifas_pagadas")
-      .select("id, monto_esperado, fecha_vencimiento, estado")
-      .in("id", tarifaIds);
-
-    if (tarifasError) return { ok: false, error: tarifasError.message };
-
-    for (const tarifa of tarifas ?? []) {
-      if (tarifa.estado === "refinanciada") continue;
-
-      const { data: restoApps, error: restoError } = await supabase
-        .from("pago_tarifa_aplicaciones")
-        .select("monto_aplicado")
-        .eq("tarifa_id", tarifa.id);
-
-      if (restoError) return { ok: false, error: restoError.message };
-
-      const sum = (restoApps ?? []).reduce(
-        (acc, row) => acc + Number(row.monto_aplicado ?? 0),
-        0,
-      );
-      const completa = sum >= Number(tarifa.monto_esperado);
-      const estado = completa
-        ? "pagada"
-        : String(tarifa.fecha_vencimiento) <= hoyBogota
-          ? "vencida"
-          : "pendiente";
-
-      const patch: {
-        monto_pagado: number | null;
-        estado: string;
-        updated_at: string;
-        pagada_at?: null;
-        confirmada_por?: null;
-      } = {
-        monto_pagado: sum > 0 ? sum : null,
-        estado,
-        updated_at: new Date().toISOString(),
+  if (compraId && pago.contexto_pago === "tarifa") {
+    try {
+      await recompactarPagosTarifaCompra(supabase, compraId);
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "No se pudieron reordenar las cuotas tras borrar el pago.",
       };
-      if (!completa) {
-        patch.pagada_at = null;
-        patch.confirmada_por = null;
-      }
-
-      const { error: updError } = await supabase
-        .from("tarifas_pagadas")
-        .update(patch)
-        .eq("id", tarifa.id);
-
-      if (updError) return { ok: false, error: updError.message };
     }
   }
 

@@ -16,6 +16,7 @@ const checks = [
   "src/lib/garaje/stock-segunda.check.ts",
   "src/lib/garaje/estado-por-venta.check.ts",
   "src/lib/payments/primer-pago-progress.check.ts",
+  "src/lib/payments/recompactar-pagos-tarifa.check.ts",
   "src/lib/payments/ensure-quincenal-cierre-5dias.check.ts",
   "src/lib/caja/caja-punto.check.ts",
   "src/lib/caja/caja-grafo.check.ts",
