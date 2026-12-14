@@ -19,6 +19,7 @@ const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MEDIO_PAGO_ADMIN_VALUES = [
   "nequi_nicolas",
   "davivienda",
+  "bancolombia",
   "efectivo",
   "datafono",
 ] as const;

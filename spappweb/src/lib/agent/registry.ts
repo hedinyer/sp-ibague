@@ -377,6 +377,7 @@ export const AGENT_TOOLS = {
       medioPagoAdmin: z.enum([
         "nequi_nicolas",
         "davivienda",
+        "bancolombia",
         "efectivo",
         "datafono",
       ]),
@@ -444,6 +445,7 @@ export const AGENT_TOOLS = {
       medioPagoAdmin: z.enum([
         "nequi_nicolas",
         "davivienda",
+        "bancolombia",
         "efectivo",
         "datafono",
       ]),
