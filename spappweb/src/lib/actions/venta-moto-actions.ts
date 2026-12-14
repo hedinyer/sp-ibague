@@ -7,6 +7,7 @@ import { requireAdminSession } from "@/lib/auth/session";
 import { isEfectivoFisico } from "@/lib/caja/caja-medios";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
+import { parsePagoMixtoMoto } from "@/lib/caja/pago-mixto-moto";
 import {
   VENTA_MEDIO_PAGO_VALUES,
   type VentaMedioPago,
@@ -371,12 +372,17 @@ export async function addAbonoVentaMoto(
 
   // Igual que tienda: la caja solo mira created_at de la venta. Un abono en
   // efectivo de otro día se registra como entrada de la sesión abierta.
+  // Si la venta ya trae "Pago mixto" con tramo efectivo, ese efectivo ya
+  // entra al cuadre vía el split: no crear otra entrada "Abono moto".
   const caja = await cajaAbiertaHoy(supabase);
   const createdAt = new Date(row.createdAt).getTime();
   const ventaEnSesion =
     caja != null && createdAt >= new Date(caja.openedAt).getTime();
+  const mixto = parsePagoMixtoMoto(row.notas);
   const ventaYaCuentaEfectivo =
-    ventaEnSesion && isEfectivoFisico(row.medioPago);
+    ventaEnSesion &&
+    (isEfectivoFisico(row.medioPago) ||
+      (mixto != null && mixto.efectivo > 0));
   const abonoEfectivo = isEfectivoFisico(parsed.medioPago);
   const registrarEntrada = abonoEfectivo && !ventaYaCuentaEfectivo;
 

@@ -538,10 +538,40 @@ async function fetchSesionData(
   // Abonos de moto de otro día se guardan como entrada, pero en el cuadre
   // deben verse como cobro de moto (Vender · motos + Detalle), no como
   // movimiento manual. Formato: "Abono moto · {modelo} · {cliente}".
-  const abonosMoto = movimientosAll.filter(
-    (m) => m.tipo === "entrada" && /^Abono moto\b/i.test(m.concepto),
+  // Si la venta del día ya declara pago mixto con ese efectivo, el movimiento
+  // es duplicado (no sumar otra vez).
+  const mixtosEfectivoKeys = new Set(
+    vmRows.flatMap((v) => {
+      const mixto = parsePagoMixtoMoto(
+        v.notas != null ? String(v.notas) : null,
+      );
+      if (!mixto || mixto.efectivo <= 0) return [];
+      const modelo = (v.modelo ? String(v.modelo) : "").trim().toLowerCase();
+      const cliente = (v.cliente_nombre ? String(v.cliente_nombre) : "")
+        .trim()
+        .toLowerCase();
+      return [`${modelo}|${cliente}|${mixto.efectivo}`];
+    }),
   );
-  const abonosMotoIds = new Set(abonosMoto.map((m) => m.id));
+  const abonosMoto = movimientosAll.filter((m) => {
+    if (m.tipo !== "entrada" || !/^Abono moto\b/i.test(m.concepto)) {
+      return false;
+    }
+    const parsed = parseAbonoMotoConcepto(m.concepto);
+    const key = [
+      (parsed.modelo ?? "").trim().toLowerCase(),
+      (parsed.clienteNombre ?? "").trim().toLowerCase(),
+      m.monto,
+    ].join("|");
+    return !mixtosEfectivoKeys.has(key);
+  });
+  const abonosMotoIds = new Set(
+    movimientosAll
+      .filter(
+        (m) => m.tipo === "entrada" && /^Abono moto\b/i.test(m.concepto),
+      )
+      .map((m) => m.id),
+  );
   const movimientos = movimientosAll.filter((m) => !abonosMotoIds.has(m.id));
   const abonosMotoMonto = abonosMoto.reduce((sum, m) => sum + m.monto, 0);
   const ventasMoto = ventasMotoBase + abonosMotoMonto;
