@@ -6,6 +6,10 @@ import {
   type CajaMedioEgreso,
 } from "@/lib/caja/caja-medios";
 import { auditarConsecutivos, type AuditoriaConsecutivos } from "@/lib/caja/consecutivos";
+import {
+  VENTA_MEDIO_PAGO_LABELS,
+  type VentaMedioPago,
+} from "@/lib/venta/medios-pago";
 
 export interface CajaPagoConfirmadoRow {
   id: string;
@@ -131,6 +135,9 @@ function medioLabel(medio: string | null): string {
   if (!medio) return "Sin medio";
   if (medio in MEDIO_PAGO_ADMIN_LABELS) {
     return MEDIO_PAGO_ADMIN_LABELS[medio as MedioPagoAdminStored];
+  }
+  if (medio in VENTA_MEDIO_PAGO_LABELS) {
+    return VENTA_MEDIO_PAGO_LABELS[medio as VentaMedioPago];
   }
   if (medio in CAJA_MEDIO_EGRESO_LABELS) {
     return CAJA_MEDIO_EGRESO_LABELS[medio as CajaMedioEgreso];
@@ -368,10 +375,12 @@ export function buildCajaInforme(input: {
     if (v.monto < 0) continue;
     const quien = v.clienteNombre?.trim();
     const modelo = v.modelo?.trim();
+    const medio = medioLabel(v.medio);
+    // Medio en la etiqueta: en Excel cada fila mixto (efectivo/datáfono) se lee aparte.
     detalle.push({
       id: `moto-${v.id}`,
-      etiqueta: ["Moto", modelo, quien].filter(Boolean).join(" · "),
-      medioLabel: medioLabel(v.medio),
+      etiqueta: ["Moto", modelo, quien, medio].filter(Boolean).join(" · "),
+      medioLabel: medio,
       monto: v.monto,
       at: v.at,
       recargoDatafono: v.recargoDatafono ?? 0,

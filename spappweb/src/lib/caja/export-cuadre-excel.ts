@@ -257,6 +257,8 @@ export function columnaMedioCuadre(
     s.includes("davivienda") ||
     s.includes("daviplata") ||
     s.includes("bancolombia") ||
+    s.includes("datáfono") ||
+    s.includes("datafono") ||
     s.includes("transfer")
   ) {
     return "beraycre";

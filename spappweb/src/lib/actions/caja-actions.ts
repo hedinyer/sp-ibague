@@ -20,6 +20,7 @@ import {
   isEfectivoFisico,
 } from "@/lib/caja/caja-medios";
 import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
+import { parsePagoMixtoMoto } from "@/lib/caja/pago-mixto-moto";
 import {
   actorKey,
   loadCajaCobroActores,
@@ -343,7 +344,7 @@ async function fetchSesionData(
     supabase
       .from("ventas_moto")
       .select(
-        "id, cliente_nombre, modelo, monto_pagado, medio_pago, recargo_datafono, created_at",
+        "id, cliente_nombre, modelo, monto_pagado, medio_pago, recargo_datafono, notas, created_at",
       )
       .gte("created_at", diaInicio)
       .lt("created_at", diaFin),
@@ -508,6 +509,10 @@ async function fetchSesionData(
     return sum + Number(v.monto_pagado ?? 0);
   }, 0);
   const ventasMotoBase = vmRows.reduce((sum, v) => {
+    const mixto = parsePagoMixtoMoto(
+      v.notas != null ? String(v.notas) : null,
+    );
+    if (mixto) return sum + mixto.efectivo;
     if (!isEfectivoFisico(v.medio_pago ? String(v.medio_pago) : "efectivo")) {
       return sum;
     }
@@ -641,17 +646,65 @@ async function fetchSesionData(
       ? Number(tiqueAnteriorRes.data.consecutivo)
       : null,
     ventasMotoRaw: [
-      ...vmRows.map((v) => ({
-        id: String(v.id),
-        clienteNombre: v.cliente_nombre ? String(v.cliente_nombre) : null,
-        modelo: v.modelo ? String(v.modelo) : null,
-        monto: Number(v.monto_pagado ?? 0),
-        medio: v.medio_pago ? String(v.medio_pago) : null,
-        at: String(v.created_at),
-        recargoDatafono: Number(
+      ...vmRows.flatMap((v) => {
+        const id = String(v.id);
+        const clienteNombre = v.cliente_nombre
+          ? String(v.cliente_nombre)
+          : null;
+        const modelo = v.modelo ? String(v.modelo) : null;
+        const at = String(v.created_at);
+        const recargoDatafono = Number(
           (v as { recargo_datafono?: number }).recargo_datafono ?? 0,
-        ),
-      })),
+        );
+        const mixto = parsePagoMixtoMoto(
+          v.notas != null ? String(v.notas) : null,
+        );
+        if (mixto) {
+          const rows: Array<{
+            id: string;
+            clienteNombre: string | null;
+            modelo: string | null;
+            monto: number;
+            medio: string | null;
+            at: string;
+            recargoDatafono: number;
+          }> = [];
+          if (mixto.efectivo > 0) {
+            rows.push({
+              id: `${id}-efectivo`,
+              clienteNombre,
+              modelo,
+              monto: mixto.efectivo,
+              medio: "efectivo",
+              at,
+              recargoDatafono: 0,
+            });
+          }
+          if (mixto.datafono > 0) {
+            rows.push({
+              id: `${id}-datafono`,
+              clienteNombre,
+              modelo,
+              monto: mixto.datafono,
+              medio: "datafono",
+              at,
+              recargoDatafono,
+            });
+          }
+          return rows;
+        }
+        return [
+          {
+            id,
+            clienteNombre,
+            modelo,
+            monto: Number(v.monto_pagado ?? 0),
+            medio: v.medio_pago ? String(v.medio_pago) : null,
+            at,
+            recargoDatafono,
+          },
+        ];
+      }),
       ...ventasMotoAbonoRaw,
     ],
     pagosRaw: pagosRows.map((p) => ({
@@ -688,10 +741,10 @@ async function fetchSesionData(
       );
     }
     for (const v of vmRows) {
-      actorPorDetalle.set(
-        `moto-${String(v.id)}`,
-        actorDe("venta_moto", String(v.id)),
-      );
+      const actor = actorDe("venta_moto", String(v.id));
+      actorPorDetalle.set(`moto-${String(v.id)}`, actor);
+      actorPorDetalle.set(`moto-${String(v.id)}-efectivo`, actor);
+      actorPorDetalle.set(`moto-${String(v.id)}-datafono`, actor);
     }
     for (const p of pagosRows) {
       const grafoActor = matchPagoDesdeGrafo(

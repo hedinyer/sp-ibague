@@ -187,6 +187,39 @@ assert.equal(
 assert.equal(filasDatafono[2]?.beraycre, 265_000);
 assert.equal(totDatafono.beraycre, 5_565_000);
 
+// Pago mixto moto: efectivo en cajón + datáfono/interés en BERAYCRE.
+const { filas: filasMixto, totales: totMixto } = buildCuadreExcelFilas({
+  montoApertura: 500_000,
+  detalle: [
+    {
+      id: "moto-abreu-efectivo",
+      etiqueta: "Moto · MILAN · JOSE ANTONIO · Efectivo",
+      medioLabel: "Efectivo",
+      monto: 1_625_000,
+      at: "2026-12-14T17:31:16.000Z",
+      recargoDatafono: 0,
+    },
+    {
+      id: "moto-abreu-datafono",
+      etiqueta: "Moto · MILAN · JOSE ANTONIO · Datáfono",
+      medioLabel: "Datáfono",
+      monto: 3_474_000,
+      at: "2026-12-14T17:31:16.000Z",
+      recargoDatafono: 173_700,
+    },
+  ],
+  egresos: [],
+  movimientos: [],
+});
+assert.equal(filasMixto.length, 3);
+assert.equal(filasMixto[0]?.efectivo, 1_625_000);
+assert.equal(filasMixto[0]?.descripcion, "MOTO · MILAN · JOSE ANTONIO · EFECTIVO");
+assert.equal(filasMixto[1]?.beraycre, 3_474_000);
+assert.equal(filasMixto[1]?.descripcion, "MOTO · MILAN · JOSE ANTONIO · DATÁFONO");
+assert.equal(filasMixto[2]?.beraycre, 173_700);
+assert.equal(totMixto.efectivo, 1_625_000);
+assert.equal(totMixto.beraycre, 3_647_700);
+
 // Visita ya en detalle: no se duplica desde pagos.
 const { filas: filasVisita, totales: totVisita } = buildCuadreExcelFilas({
   montoApertura: 0,

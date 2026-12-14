@@ -21,6 +21,7 @@ const checks = [
   "src/lib/caja/caja-punto.check.ts",
   "src/lib/caja/caja-grafo.check.ts",
   "src/lib/caja/caja-dia.check.ts",
+  "src/lib/caja/pago-mixto-moto.check.ts",
   "src/lib/caja/consecutivos.check.ts",
   "src/lib/caja/anular-tique-sesion.check.ts",
   "src/lib/caja/export-cuadre-excel.check.ts",

@@ -78,12 +78,15 @@ function DetalleLinea({ linea }: { linea: CajaDetalleLinea }) {
     });
   }
 
+  const recargo = Number(linea.recargoDatafono ?? 0) || 0;
+
   return (
     <li className="flex items-center justify-between gap-3 rounded border border-border px-2 py-1.5">
       <div className="min-w-0">
         <p className="truncate">{linea.etiqueta}</p>
         <p className="text-xs text-muted-foreground">
           {linea.medioLabel} · {cuando}
+          {recargo > 0 ? ` · recargo ${formatCop(recargo)}` : ""}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
