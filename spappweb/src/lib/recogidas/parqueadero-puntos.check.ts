@@ -15,8 +15,8 @@ const puntos = [
   { id: 6, nombre: "Parqueadero particular", slug: "parqueadero-particular" },
   { id: 3, nombre: "Venecia Bog", slug: "venecia-bog" },
   { id: 4, nombre: "Av Boyacá", slug: "av-boyaca" },
-  { id: 8, nombre: "Soluciones Pinilla", slug: "soluciones-pinilla" },
-  { id: 9, nombre: "Bera Bucaramanga", slug: "bera-bucaramanga" },
+  { id: 7, nombre: "Soluciones Pinilla Bucaramanga", slug: "soluciones-pinilla" },
+  { id: 6, nombre: "Bera Bucaramanga", slug: "bera-bucaramanga" },
   { id: 10, nombre: "Lavadero", slug: "lavadero" },
 ];
 
@@ -35,7 +35,7 @@ assert.deepEqual(
     "Bera Bucaramanga",
     "Bodega",
     "Lavadero",
-    "Soluciones Pinilla",
+    "Soluciones Pinilla Bucaramanga",
     "Av Boyacá",
     "Calle 80",
     "Venecia Bog",
@@ -57,7 +57,12 @@ assert.deepEqual(
 );
 assert.deepEqual(
   bloques[0]?.options.map((o) => o.label),
-  ["Bera Bucaramanga", "Bodega", "Lavadero", "Soluciones Pinilla"],
+  [
+    "Bera Bucaramanga",
+    "Bodega",
+    "Lavadero",
+    "Soluciones Pinilla Bucaramanga",
+  ],
 );
 
 const destino = bloquesParqueaderosPorCiudad(puntos, { excludeId: "7" });

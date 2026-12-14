@@ -1,5 +1,6 @@
 -- Alinear puntos de traslado con la lista de BGA (por ciudad).
--- Conserva ids 1–5 ya usados por motos locales; renombra/normaliza y añade faltantes.
+-- Conserva ids 1–5 ya usados por motos locales; normaliza nombres/slugs
+-- y añade faltantes por slug (sin chocar con filas ya creadas a mano).
 
 UPDATE public.garaje_parqueaderos
 SET nombre = 'Bera Girardot', slug = 'bera-girardot', activo = true, orden = 40
@@ -21,18 +22,17 @@ UPDATE public.garaje_parqueaderos
 SET nombre = 'Bera Ibagué', slug = 'bera-ibague', activo = true, orden = 50
 WHERE id = 5;
 
-INSERT INTO public.garaje_parqueaderos (id, nombre, slug, activo, orden)
+INSERT INTO public.garaje_parqueaderos (nombre, slug, activo, orden)
 VALUES
-  (6, 'Parqueadero particular', 'parqueadero-particular', true, 99),
-  (7, 'Bodega', 'bodega', true, 1),
-  (8, 'Soluciones Pinilla', 'soluciones-pinilla', true, 2),
-  (9, 'Bera Bucaramanga', 'bera-bucaramanga', true, 3),
-  (10, 'Lavadero', 'lavadero', true, 4),
-  (11, 'Chía', 'chia', true, 30),
-  (12, 'Girardot SG', 'girardot-sg', true, 41)
-ON CONFLICT (id) DO UPDATE
+  ('Bodega', 'bodega', true, 1),
+  ('Soluciones Pinilla Bucaramanga', 'soluciones-pinilla', true, 2),
+  ('Bera Bucaramanga', 'bera-bucaramanga', true, 3),
+  ('Lavadero', 'lavadero', true, 4),
+  ('Chía', 'chia', true, 30),
+  ('Girardot SG', 'girardot-sg', true, 41),
+  ('Parqueadero particular', 'parqueadero-particular', true, 99)
+ON CONFLICT (slug) DO UPDATE
 SET nombre = EXCLUDED.nombre,
-    slug = EXCLUDED.slug,
     activo = EXCLUDED.activo,
     orden = EXCLUDED.orden;
 
