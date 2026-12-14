@@ -215,7 +215,14 @@ export async function saveVentaMoto(input: VentaMotoInput): Promise<VentaMotoRow
     .select(VENTA_MOTO_SELECT)
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (/medio_pago_check|bancolombia/i.test(error.message)) {
+      throw new Error(
+        "Bancolombia aún no está habilitado en la base de datos. Corre la migración de medios de pago.",
+      );
+    }
+    throw new Error(error.message);
+  }
 
   const { registrarCajaCobroActor } = await import("@/lib/caja/caja-cobro-actor");
   await registrarCajaCobroActor({

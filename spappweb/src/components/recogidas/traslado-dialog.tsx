@@ -21,7 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { TouchSelect } from "@/components/ui/touch-select";
+import { ParqueaderoCiudadSelect } from "@/components/recogidas/parqueadero-ciudad-select";
 
 export function TrasladoDialog({
   open,
@@ -156,10 +156,11 @@ export function TrasladoDialog({
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-origen`}>Desde</Label>
-            <TouchSelect
+            <ParqueaderoCiudadSelect
               id={`${formId}-origen`}
               aria-label="Origen del traslado"
               value={origenId}
+              parqueaderos={activos}
               onChange={(value) => {
                 setOrigenId(value);
                 setSelected((prev) =>
@@ -172,28 +173,19 @@ export function TrasladoDialog({
                     );
                   }),
                 );
+                if (destinoId === value) setDestinoId("");
               }}
-              placeholder="Origen"
-              options={activos.map((p) => ({
-                value: String(p.id),
-                label: p.nombre,
-              }))}
             />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-destino`}>Hacia</Label>
-            <TouchSelect
+            <ParqueaderoCiudadSelect
               id={`${formId}-destino`}
               aria-label="Destino del traslado"
               value={destinoId}
+              parqueaderos={activos}
+              excludeId={origenId || undefined}
               onChange={setDestinoId}
-              placeholder="Destino"
-              options={activos
-                .filter((p) => String(p.id) !== origenId)
-                .map((p) => ({
-                  value: String(p.id),
-                  label: p.nombre,
-                }))}
             />
           </div>
           {esParticular ? (

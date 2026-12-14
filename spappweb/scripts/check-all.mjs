@@ -41,6 +41,7 @@ const checks = [
   "src/lib/auth/admin-client-scope.check.ts",
   "src/lib/referrals.check.ts",
   "src/lib/recogidas/fuente.check.ts",
+  "src/lib/recogidas/parqueadero-puntos.check.ts",
 ];
 
 // El loader resuelve el alias `@/` y los imports sin extensión, que node no
