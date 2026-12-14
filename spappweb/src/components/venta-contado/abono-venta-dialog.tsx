@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   addAbonoVentaMoto,
   type VentaMotoRow,
 } from "@/lib/actions/venta-moto-actions";
+import {
+  VENTA_MEDIO_PAGO_LABELS,
+  VENTA_MEDIO_PAGO_VALUES,
+  type VentaMedioPago,
+} from "@/lib/venta/medios-pago";
 import { printVentaMotoReceipt } from "@/lib/printing/venta-moto-receipt";
 import { formatCop } from "@/lib/utils/format";
+import { RecargoDatafonoDesglose } from "@/components/payments/recargo-datafono-desglose";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,24 +44,42 @@ export function AbonoVentaDialog({
   onOpenChange,
   onSuccess,
 }: AbonoVentaDialogProps) {
+  return (
+    <Dialog open={open && venta != null} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-background sm:max-w-sm">
+        {venta ? (
+          <AbonoForm
+            key={venta.id}
+            venta={venta}
+            onOpenChange={onOpenChange}
+            onSuccess={onSuccess}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AbonoForm({
+  venta,
+  onOpenChange,
+  onSuccess,
+}: {
+  venta: VentaMotoRow;
+  onOpenChange: (open: boolean) => void;
+  onSuccess?: () => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [monto, setMonto] = useState("");
-
-  const saldo = venta ? saldoRestante(venta) : 0;
-
-  useEffect(() => {
-    if (open && venta) {
-      setMonto(String(saldoRestante(venta)));
-    }
-  }, [open, venta]);
+  const saldo = saldoRestante(venta);
+  const [monto, setMonto] = useState(() => String(saldo));
+  const [medioPago, setMedioPago] = useState<VentaMedioPago>("efectivo");
 
   function parseMonto(raw: string): number {
     return Number(raw.replace(/\D/g, ""));
   }
 
   function submit() {
-    if (!venta) return;
     const montoNum = parseMonto(monto);
     if (!montoNum || montoNum <= 0) {
       toast.error("Indica un monto válido.");
@@ -68,79 +92,127 @@ export function AbonoVentaDialog({
 
     startTransition(async () => {
       try {
-        const updated = await addAbonoVentaMoto(venta.id, montoNum);
+        const updated = await addAbonoVentaMoto(
+          venta.id,
+          montoNum,
+          medioPago,
+        );
         await printVentaMotoReceipt(updated);
-        toast.success("Abono registrado e impreso.");
+        toast.success(
+          saldoRestante(updated) > 0
+            ? "Abono registrado e impreso."
+            : "Venta saldada e impresa.",
+        );
         onOpenChange(false);
         onSuccess?.();
         router.refresh();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "No se pudo registrar.");
+        toast.error(
+          err instanceof Error ? err.message : "No se pudo registrar.",
+        );
       }
     });
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-background sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Registrar abono</DialogTitle>
-          {venta ? (
-            <p className="text-sm text-muted-foreground">{venta.clienteNombre}</p>
-          ) : null}
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle>Registrar abono</DialogTitle>
+        <p className="text-sm text-muted-foreground">{venta.clienteNombre}</p>
+      </DialogHeader>
 
-        {venta ? (
-          <div className="flex flex-col gap-4">
-            <dl className="flex flex-col gap-2 rounded-lg border border-border bg-muted/50 p-3 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Precio</dt>
-                <dd className="font-medium">
-                  {venta.valorVenta != null ? formatCop(venta.valorVenta) : "—"}
-                </dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Pagado</dt>
-                <dd className="font-medium">{formatCop(venta.montoPagado)}</dd>
-              </div>
-              <div className="flex justify-between border-t border-border pt-2">
-                <dt className="font-medium text-foreground">Saldo</dt>
-                <dd className="font-semibold text-amber-700">{formatCop(saldo)}</dd>
-              </div>
-            </dl>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="abono-monto">Monto del abono</Label>
-              <Input
-                id="abono-monto"
-                inputMode="numeric"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
-                placeholder="0"
-              />
-            </div>
+      <div className="flex flex-col gap-4">
+        <dl className="flex flex-col gap-2 rounded-lg border border-border bg-muted/50 p-3 text-sm">
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Precio</dt>
+            <dd className="font-medium tabular-nums">
+              {venta.valorVenta != null ? formatCop(venta.valorVenta) : "—"}
+            </dd>
           </div>
-        ) : null}
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Pagado</dt>
+            <dd className="font-medium tabular-nums">
+              {formatCop(venta.montoPagado)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2 border-t border-border pt-2">
+            <dt className="font-medium text-foreground">Saldo</dt>
+            <dd className="font-semibold tabular-nums text-amber-700">
+              {formatCop(saldo)}
+            </dd>
+          </div>
+        </dl>
 
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={pending}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="abono-monto">Monto del abono</Label>
+          <Input
+            id="abono-monto"
+            inputMode="numeric"
+            value={monto}
+            onChange={(e) => setMonto(e.target.value)}
+            placeholder="0"
+            autoFocus
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
+              disabled={pending || saldo <= 0}
+              onClick={() => setMonto(String(saldo))}
+            >
+              Todo ({formatCop(saldo)})
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label>Medio de pago</Label>
+          <div
+            role="group"
+            aria-label="Medio de pago del abono"
+            className="flex flex-wrap gap-2"
           >
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            className="bg-primary text-primary-foreground hover:bg-primary/80"
-            onClick={submit}
-            disabled={pending || !venta}
-          >
-            {pending ? "Guardando…" : "Registrar e imprimir"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {VENTA_MEDIO_PAGO_VALUES.map((m) => (
+              <Button
+                key={m}
+                type="button"
+                className="min-h-11"
+                variant={medioPago === m ? "default" : "outline"}
+                aria-pressed={medioPago === m}
+                disabled={pending}
+                onClick={() => setMedioPago(m)}
+              >
+                {VENTA_MEDIO_PAGO_LABELS[m]}
+              </Button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Solo efectivo entra al cuadre de la caja de hoy.
+          </p>
+          <RecargoDatafonoDesglose medio={medioPago} base={parseMonto(monto)} />
+        </div>
+      </div>
+
+      <DialogFooter>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => onOpenChange(false)}
+          disabled={pending}
+        >
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          className="bg-primary text-primary-foreground hover:bg-primary/80"
+          onClick={submit}
+          disabled={pending || saldo <= 0}
+        >
+          {pending ? "Guardando…" : "Registrar e imprimir"}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }

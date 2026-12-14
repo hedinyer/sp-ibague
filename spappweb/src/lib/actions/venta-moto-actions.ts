@@ -8,6 +8,10 @@ import { isEfectivoFisico } from "@/lib/caja/caja-medios";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recargoDatafonoParaMedio } from "@/lib/payments/recargo-datafono";
 import {
+  VENTA_MEDIO_PAGO_VALUES,
+  type VentaMedioPago,
+} from "@/lib/venta/medios-pago";
+import {
   CONTADO_TIPO_DOC,
   type ContadoClienteMatch,
   type ContadoTipoDocumento,
@@ -302,6 +306,7 @@ export async function getVentasContado(): Promise<VentaMotoRow[]> {
 const abonoSchema = z.object({
   id: z.string().uuid(),
   monto: z.number().int().positive("El abono debe ser mayor a cero."),
+  medioPago: z.enum(VENTA_MEDIO_PAGO_VALUES).default("efectivo"),
 });
 
 async function cajaAbiertaHoy(
@@ -323,11 +328,12 @@ async function cajaAbiertaHoy(
 export async function addAbonoVentaMoto(
   id: string,
   monto: number,
+  medioPago: VentaMedioPago = "efectivo",
 ): Promise<VentaMotoRow> {
   await requirePermiso("contado.abonar");
 
   const session = await requireAdminSession();
-  const parsed = abonoSchema.parse({ id, monto });
+  const parsed = abonoSchema.parse({ id, monto, medioPago });
   const supabase = createAdminClient();
 
   const { data: current, error: fetchError } = await supabase
@@ -353,7 +359,13 @@ export async function addAbonoVentaMoto(
     );
   }
 
-  const abonoNota = `Abono ${new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date())}: $${parsed.monto.toLocaleString("es-CO")}`;
+  const recargoAbono = recargoDatafonoParaMedio(
+    parsed.medioPago,
+    parsed.monto,
+  );
+  const recargoPrevio = row.recargoDatafono;
+  const nuevoRecargo = recargoPrevio + recargoAbono;
+  const abonoNota = `Abono ${new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date())}: $${parsed.monto.toLocaleString("es-CO")} · medio_pago=${parsed.medioPago}`;
   const notasPrevias = row.notas;
   const notas = notasPrevias ? `${notasPrevias}\n${abonoNota}` : abonoNota;
 
@@ -365,7 +377,7 @@ export async function addAbonoVentaMoto(
     caja != null && createdAt >= new Date(caja.openedAt).getTime();
   const ventaYaCuentaEfectivo =
     ventaEnSesion && isEfectivoFisico(row.medioPago);
-  const abonoEfectivo = isEfectivoFisico(row.medioPago);
+  const abonoEfectivo = isEfectivoFisico(parsed.medioPago);
   const registrarEntrada = abonoEfectivo && !ventaYaCuentaEfectivo;
 
   if (abonoEfectivo && !caja) {
@@ -374,12 +386,24 @@ export async function addAbonoVentaMoto(
 
   const { data, error } = await supabase
     .from("ventas_moto")
-    .update({ monto_pagado: nuevoPagado, notas })
+    .update({
+      monto_pagado: nuevoPagado,
+      medio_pago: parsed.medioPago,
+      recargo_datafono: nuevoRecargo,
+      notas,
+    })
     .eq("id", parsed.id)
     .select(VENTA_MOTO_SELECT)
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (/medio_pago_check|bancolombia/i.test(error.message)) {
+      throw new Error(
+        "Bancolombia aún no está habilitado en la base de datos. Corre la migración de medios de pago.",
+      );
+    }
+    throw new Error(error.message);
+  }
 
   if (registrarEntrada && caja) {
     const nombre = row.clienteNombre.trim() || "cliente";
@@ -395,7 +419,12 @@ export async function addAbonoVentaMoto(
     if (movError) {
       await supabase
         .from("ventas_moto")
-        .update({ monto_pagado: row.montoPagado, notas: notasPrevias })
+        .update({
+          monto_pagado: row.montoPagado,
+          medio_pago: row.medioPago,
+          recargo_datafono: recargoPrevio,
+          notas: notasPrevias,
+        })
         .eq("id", parsed.id);
       throw new Error(movError.message);
     }
