@@ -14,7 +14,7 @@ export function classifyMedioPago(
   if (!medio || medio === "efectivo") return "efectivo";
   if (medio === "davivienda") return "davivienda";
   if (medio.startsWith("nequi")) return "nequi";
-  // datáfono y demás no son efectivo físico en caja
+  // bancolombia, datáfono y demás: no son efectivo físico del cajón
   return "otro";
 }
 

@@ -53,6 +53,7 @@ const MEDIOS: { value: MedioPagoAdmin; label: string }[] = [
   { value: "datafono", label: "Datáfono" },
   { value: "nequi_nicolas", label: MEDIO_PAGO_ADMIN_LABELS.nequi_nicolas },
   { value: "davivienda", label: MEDIO_PAGO_ADMIN_LABELS.davivienda },
+  { value: "bancolombia", label: MEDIO_PAGO_ADMIN_LABELS.bancolombia },
 ];
 
 function isPresencialMedio(medio: MedioPagoAdmin): boolean {

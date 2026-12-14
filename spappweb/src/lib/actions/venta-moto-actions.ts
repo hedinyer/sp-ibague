@@ -46,7 +46,7 @@ const ventaMotoSchema = z.object({
   valorVenta: z.number().int().positive().optional(),
   montoPagado: z.number().int().nonnegative().optional(),
   medioPago: z
-    .enum(["efectivo", "nequi", "davivienda", "datafono"])
+    .enum(["efectivo", "nequi", "davivienda", "bancolombia", "datafono"])
     .default("efectivo"),
   notas: z.string().trim().optional(),
 }).superRefine((data, ctx) => {
@@ -86,7 +86,7 @@ export interface VentaMotoRow {
   cuotaInicial: number | null;
   valorVenta: number | null;
   montoPagado: number;
-  medioPago: "efectivo" | "nequi" | "davivienda" | "datafono";
+  medioPago: "efectivo" | "nequi" | "davivienda" | "bancolombia" | "datafono";
   /** Recargo 5% Datáfono; no forma parte del abono. */
   recargoDatafono: number;
   notas: string | null;
@@ -140,6 +140,7 @@ function toRow(raw: Record<string, unknown>): VentaMotoRow {
         m === "efectivo" ||
         m === "nequi" ||
         m === "davivienda" ||
+        m === "bancolombia" ||
         m === "datafono"
       ) {
         return m;

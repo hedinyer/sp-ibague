@@ -45,6 +45,7 @@ const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MEDIO_PAGO_ADMIN_VALUES = [
   "nequi_nicolas",
   "davivienda",
+  "bancolombia",
   "efectivo",
   "datafono",
 ] as const;
@@ -132,8 +133,9 @@ function optionalImageFile(file: unknown): File | null {
 
 function medioPagoUsuarioFromAdmin(
   medio: MedioPagoAdmin,
-): "nequi" | "davivienda" | "efectivo" | "datafono" {
+): "nequi" | "davivienda" | "bancolombia" | "efectivo" | "datafono" {
   if (medio === "davivienda") return "davivienda";
+  if (medio === "bancolombia") return "bancolombia";
   if (medio === "efectivo") return "efectivo";
   if (medio === "datafono") return "datafono";
   return "nequi";

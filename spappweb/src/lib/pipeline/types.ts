@@ -744,6 +744,7 @@ export type ContextoPago =
 export type MedioPagoAdmin =
   | "nequi_nicolas"
   | "davivienda"
+  | "bancolombia"
   | "efectivo"
   | "datafono";
 
@@ -756,6 +757,7 @@ export type MedioPagoAdminStored = MedioPagoAdmin | MedioPagoAdminLegacy;
 export const MEDIO_PAGO_ADMIN_OPTIONS: MedioPagoAdmin[] = [
   "nequi_nicolas",
   "davivienda",
+  "bancolombia",
   "efectivo",
   "datafono",
 ];
@@ -774,7 +776,12 @@ export interface PagoRow {
   user_id: number;
   monto: number;
   dias_cubiertos: number | null;
-  medio_pago_usuario: "nequi" | "davivienda" | "efectivo" | "datafono";
+  medio_pago_usuario:
+    | "nequi"
+    | "davivienda"
+    | "bancolombia"
+    | "efectivo"
+    | "datafono";
   medio_pago_admin: MedioPagoAdminStored | null;
   referencia: string | null;
   comprobante_url: string | null;
@@ -810,6 +817,7 @@ export const MEDIO_PAGO_ADMIN_LABELS: Record<MedioPagoAdminStored, string> = {
   nequi_pedro: "Nequi — Pedro",
   nequi_marisol: "Nequi — Marisol",
   davivienda: "Davivienda",
+  bancolombia: "Bancolombia",
   efectivo: "Efectivo",
   datafono: "Datáfono",
 };
