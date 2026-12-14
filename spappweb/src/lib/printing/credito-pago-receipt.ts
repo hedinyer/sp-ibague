@@ -6,7 +6,7 @@ import {
 } from "@/lib/pipeline/types";
 import {
   interesDatafonoLabel,
-  totalConRecargoDatafono,
+  totalCobradoConRecargoGuardado,
 } from "@/lib/payments/recargo-datafono";
 import { printHtmlInApp } from "@/lib/printing/print-html-in-app";
 import { formatCop } from "@/lib/utils/format";
@@ -114,7 +114,7 @@ export async function buildCreditoPagoReceiptHtml(
     <span class="amount">${esc(formatCop(recargo))}</span>
   </div>`
       : "";
-  const totalCobrado = recargo > 0 ? totalConRecargoDatafono(total) : total;
+  const totalCobrado = totalCobradoConRecargoGuardado(total, recargo);
   const totalHtml =
     lines.length > 1 || recargo > 0
       ? `<div class="row total">

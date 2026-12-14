@@ -1,12 +1,9 @@
 import type { VentaMotoRow } from "@/lib/actions/venta-moto-actions";
-import {
-  interesDatafonoLabel,
-  totalConRecargoDatafono,
-} from "@/lib/payments/recargo-datafono";
+import { interesDatafonoLabel } from "@/lib/payments/recargo-datafono";
 import { CONTADO_TIPO_DOC_LABELS } from "@/lib/venta-contado/contado-cliente";
 import { printHtmlInApp } from "@/lib/printing/print-html-in-app";
+import { totalesReciboVentaMoto } from "@/lib/printing/venta-moto-recibo-totales";
 import { formatCop } from "@/lib/utils/format";
-import { VENTA_MEDIO_PAGO_LABELS } from "@/lib/venta/medios-pago";
 
 function esc(s: string): string {
   return s
@@ -60,11 +57,22 @@ export async function buildVentaMotoReceiptHtml(
       : null;
   const contado = saldo === 0;
 
-  const recargo = Number(venta.recargoDatafono ?? 0) || 0;
+  const desglose = totalesReciboVentaMoto({
+    montoPagado: venta.montoPagado,
+    medioPago: venta.medioPago,
+    recargoDatafono: venta.recargoDatafono,
+    notas: venta.notas,
+  });
+  const mediosHtml = desglose.medios
+    .map(
+      (m) =>
+        `<div class="row"><span>Medio · ${esc(m.label)}</span><span class="amount">${esc(formatCop(m.monto))}</span></div>`,
+    )
+    .join("");
   const recargoHtml =
-    recargo > 0
-      ? `<div class="row"><span>${esc(interesDatafonoLabel(venta.montoPagado))}</span><span class="amount">${esc(formatCop(recargo))}</span></div>
-         <div class="row"><span>Total cobrado</span><span class="amount">${esc(formatCop(totalConRecargoDatafono(venta.montoPagado)))}</span></div>`
+    desglose.recargo > 0
+      ? `<div class="row"><span>${esc(interesDatafonoLabel(desglose.baseDatafono))}</span><span class="amount">${esc(formatCop(desglose.recargo))}</span></div>
+         <div class="row"><span>Total cobrado</span><span class="amount">${esc(formatCop(desglose.totalCobrado))}</span></div>`
       : "";
 
   let totalesHtml = "";
@@ -73,7 +81,7 @@ export async function buildVentaMotoReceiptHtml(
       <div class="totals">
         <div class="row"><span>Precio moto</span><span class="amount">${esc(formatCop(venta.valorVenta))}</span></div>
         <div class="row"><span>Pagado</span><span class="amount">${esc(formatCop(venta.montoPagado))}</span></div>
-        <div class="row"><span>Medio</span><span>${esc(VENTA_MEDIO_PAGO_LABELS[venta.medioPago])}</span></div>
+        ${mediosHtml}
         ${recargoHtml}
         ${
           contado
@@ -303,7 +311,18 @@ if (typeof process !== "undefined" && process.argv[1]?.includes("venta-moto-rece
     createdAt: new Date().toISOString(),
     entregadaAt: null,
   };
-  buildVentaMotoReceiptHtml(sample, "http://localhost:3000").then((html) => {
+  const mixtoSample: VentaMotoRow = {
+    ...sample,
+    valorVenta: 5_099_000,
+    montoPagado: 5_099_000,
+    medioPago: "datafono",
+    recargoDatafono: 173_700,
+    notas: "Pago mixto: efectivo=1625000; datafono=3474000",
+  };
+  Promise.all([
+    buildVentaMotoReceiptHtml(sample, "http://localhost:3000"),
+    buildVentaMotoReceiptHtml(mixtoSample, "http://localhost:3000"),
+  ]).then(([html, mixtoHtml]) => {
     if (!html.includes("Juan Pérez") || !html.includes("Saldo")) {
       throw new Error("buildVentaMotoReceiptHtml sample failed");
     }
@@ -315,6 +334,14 @@ if (typeof process !== "undefined" && process.argv[1]?.includes("venta-moto-rece
     }
     if (html.includes("80mm auto")) {
       throw new Error("invalid @page must stay removed");
+    }
+    if (
+      !mixtoHtml.includes("Medio · Efectivo") ||
+      !mixtoHtml.includes("Medio · Datáfono") ||
+      !mixtoHtml.includes("(3,474,000)") ||
+      mixtoHtml.includes("(5,099,000)")
+    ) {
+      throw new Error("buildVentaMotoReceiptHtml mixto desglose failed");
     }
   });
 }

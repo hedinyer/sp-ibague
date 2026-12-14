@@ -1,8 +1,10 @@
 import type { VentaProductoRow } from "@/lib/actions/venta-producto-actions";
 import { formatConsecutivo } from "@/lib/caja/consecutivos";
 import {
+  baseDesdeRecargoDatafono,
+  esMedioDatafono,
   interesDatafonoLabel,
-  totalConRecargoDatafono,
+  totalCobradoConRecargoGuardado,
 } from "@/lib/payments/recargo-datafono";
 import { printHtmlInApp } from "@/lib/printing/print-html-in-app";
 import { formatCop } from "@/lib/utils/format";
@@ -53,12 +55,17 @@ export async function buildVentaProductoReceiptHtml(
   const saldo = Math.max(0, venta.total - venta.montoPagado);
   const contado = saldo === 0;
   const recargo = Number(venta.recargoDatafono ?? 0) || 0;
-  const totalCobrado =
-    recargo > 0 ? totalConRecargoDatafono(venta.montoPagado) : venta.montoPagado;
+  const totalCobrado = totalCobradoConRecargoGuardado(
+    venta.montoPagado,
+    recargo,
+  );
+  const baseDatafono = esMedioDatafono(venta.medioPago)
+    ? venta.montoPagado
+    : baseDesdeRecargoDatafono(recargo);
   const medioLabel = VENTA_MEDIO_PAGO_LABELS[venta.medioPago] ?? venta.medioPago;
   const recargoHtml =
     recargo > 0
-      ? `<div class="row"><span>${esc(interesDatafonoLabel(venta.montoPagado))}</span><span class="amount">${esc(formatCop(recargo))}</span></div>
+      ? `<div class="row"><span>${esc(interesDatafonoLabel(baseDatafono))}</span><span class="amount">${esc(formatCop(recargo))}</span></div>
          <div class="row"><span>Total cobrado</span><span class="amount">${esc(formatCop(totalCobrado))}</span></div>`
       : "";
 

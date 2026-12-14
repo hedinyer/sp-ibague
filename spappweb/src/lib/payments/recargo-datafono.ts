@@ -21,6 +21,26 @@ export function totalConRecargoDatafono(basePesos: number): number {
   return Math.round(base) + calcularRecargoDatafono(base);
 }
 
+/**
+ * Total cobrado al cliente = lo que abona al saldo + el recargo YA guardado.
+ * No recalcula el 5% sobre el monto pagado (rompe pagos mixtos efectivo+datáfono).
+ */
+export function totalCobradoConRecargoGuardado(
+  montoPagado: number,
+  recargoGuardado: number,
+): number {
+  const base = Math.max(0, Math.round(Number(montoPagado) || 0));
+  const recargo = Math.max(0, Math.round(Number(recargoGuardado) || 0));
+  return base + recargo;
+}
+
+/** Inversa del 5%: base datáfono a partir del recargo persistido. */
+export function baseDesdeRecargoDatafono(recargoGuardado: number): number {
+  const recargo = Math.max(0, Math.round(Number(recargoGuardado) || 0));
+  if (recargo <= 0) return 0;
+  return Math.round(recargo / RECARGO_DATAFONO_PCT);
+}
+
 /** Recalcular en server: 0 si el medio no es datáfono. */
 export function recargoDatafonoParaMedio(
   medio: string | null | undefined,
