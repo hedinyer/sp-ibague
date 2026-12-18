@@ -1,0 +1,16 @@
+# Arqueo / cierre de caja — solo efectivo físico
+
+El cuadre que se cierra e imprime (`efectivoEsperado`, recibo de arqueo) es el
+**cajón físico**: `esperadoEnCaja` = apertura + ingresos en efectivo − egresos
+en efectivo. Nequi, Davivienda, Bancolombia y datáfono **no** entran.
+
+## Qué hacer
+
+1. `toSesionState` / `cerrarCaja`: `efectivoEsperado = informe.efectivo.esperadoEnCaja`.
+2. Recibo (`caja-arqueo-receipt`): bloque de efectivo solo billetes; transferencias
+   en sección aparte (“no entran al cajón”). No meter `ingresosDia` / `netoDia`
+   (mezclan medios) en el arqueo impreso.
+3. `efectivoEsperadoSinApertura` queda para el Excel (“valor a entregar sin base”)
+   y como métrica secundaria en el informe de pantalla.
+4. Ante duda: el cierre pregunta “¿cuánto hay en el cajón?” → contar billetes,
+   no transferencias.

@@ -206,13 +206,13 @@ export function CajaCerrarDialog({
         {sesion ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              Efectivo esperado:{" "}
+              Efectivo esperado en cajón (sin transferencias):{" "}
               <span className="font-semibold tabular-nums text-foreground">
                 {formatCop(sesion.efectivoEsperado)}
               </span>
             </p>
             <div className="flex flex-col gap-2">
-              <Label htmlFor={montoId}>¿Cuánto efectivo hay ahora?</Label>
+              <Label htmlFor={montoId}>¿Cuánto efectivo hay ahora en el cajón?</Label>
               <Input
                 id={montoId}
                 className="min-h-11"

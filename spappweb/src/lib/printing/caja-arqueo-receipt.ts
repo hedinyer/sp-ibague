@@ -49,8 +49,8 @@ export function buildCajaArqueoReceiptHtml(
   const e = sesion.informe.efectivo;
   const nequi = sesion.informe.nequi;
   const davi = sesion.informe.davivienda;
-  const egresos = sesion.informe.egresos;
   const contado = sesion.montoCierre ?? 0;
+  // Cuadre físico = billetes en el cajón (con base). Transferencias no entran.
   const esperado = sesion.efectivoEsperado;
   const diferencia =
     sesion.diferencia ?? contado - esperado;
@@ -190,7 +190,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 </div>
 <hr class="divider" />
 <div class="block">
-  <div class="label">Efectivo en caja</div>
+  <div class="label">Efectivo en caja (solo billetes)</div>
   <table>
     ${line("Apertura", e.apertura, { sign: "+", skipZero: false })}
     ${line("Tienda · productos", e.ventasProducto, { sign: "+" })}
@@ -211,15 +211,12 @@ ${consecHtml}
 ${fueraHtml}
 <hr class="divider" />
 <div class="block">
-  <div class="label">Transferencias y egresos</div>
+  <div class="label">Transferencias (no entran al cajón)</div>
   <table>
     ${line(`Nequi ingresos (${nequi.cantidad})`, nequi.monto, { skipZero: false })}
     ${line("Nequi egresos", nequi.pagosSalida)}
     ${line(`Davivienda ingresos (${davi.cantidad})`, davi.monto, { skipZero: false })}
     ${line("Davivienda egresos", davi.pagosSalida)}
-    ${line(`Egresos totales (${egresos.cantidad})`, egresos.total, { skipZero: false })}
-    ${line("Ingresos del día", sesion.informe.ingresosDia, { skipZero: false })}
-    ${line("Neto del día", sesion.informe.netoDia, { skipZero: false })}
   </table>
 </div>
 ${notasHtml}

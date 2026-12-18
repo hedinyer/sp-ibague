@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   buildCajaInforme,
-  efectivoEsperadoSinApertura,
   type CajaDetalleLinea,
   type CajaEgresoRow,
   type CajaInformeIngresos,
@@ -839,7 +838,8 @@ function toSesionState(
   const montoCierre =
     raw.monto_cierre != null ? Number(raw.monto_cierre) : null;
   const closedAt = raw.closed_at ? String(raw.closed_at) : null;
-  const efectivoEsperado = efectivoEsperadoSinApertura(informe.efectivo);
+  // Contar el cajón físico (con base). Transferencias no entran aquí.
+  const efectivoEsperado = Number(informe.efectivo.esperadoEnCaja ?? 0);
 
   return {
     id: String(raw.id),
@@ -1154,9 +1154,10 @@ export async function cerrarCaja(input: z.infer<typeof cierreSchema>) {
     ),
   ]);
 
-  // Persiste el informe pleno para auditoría; el cuadre físico descuenta la apertura.
+  // Persiste el informe pleno para auditoría; el cuadre físico es el cajón
+  // (con base), solo billetes — sin Nequi/Davivienda.
   const informeVista = filtrado.informe;
-  const efectivoEsperado = efectivoEsperadoSinApertura(informeVista.efectivo);
+  const efectivoEsperado = Number(informeVista.efectivo.esperadoEnCaja ?? 0);
   const closedAt = new Date().toISOString();
 
   const { error } = await supabase

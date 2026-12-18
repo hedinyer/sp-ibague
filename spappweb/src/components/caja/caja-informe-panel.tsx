@@ -214,7 +214,7 @@ export function CajaInformePanel({
     informe.visitas.cantidad > 0 ||
     visitasCobradas.length > 0 ||
     visitasPendientes > 0;
-  const tieneTransferenciasIn = davivienda.monto > 0;
+  const tieneTransferenciasIn = nequi.monto > 0 || davivienda.monto > 0;
   const tieneTransferenciasOut =
     nequi.pagosSalida > 0 || davivienda.pagosSalida > 0;
   const detalle = informe.detalle ?? [];
@@ -227,7 +227,7 @@ export function CajaInformePanel({
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Ingresos · efectivo en caja
         </p>
-        <Line label="Apertura (base, no suma)" value={efectivo.apertura} muted />
+        <Line label="Apertura" value={efectivo.apertura} sign="+" muted />
         <Line label="Tienda · productos" value={efectivo.ventasProducto} sign="+" />
         <Line label="Vender · motos" value={efectivo.ventasMoto} sign="+" />
         <Line
@@ -251,16 +251,16 @@ export function CajaInformePanel({
         {!compact ? (
           <div className="flex flex-col gap-1 border-t border-border pt-2">
             <div className="flex items-center justify-between text-sm font-semibold">
-              <span>Efectivo esperado</span>
+              <span>Efectivo esperado en cajón</span>
               <span className="tabular-nums">
-                {formatCop(efectivoEsperadoSinApertura(efectivo))}
+                {formatCop(efectivo.esperadoEnCaja)}
               </span>
             </div>
             {efectivo.apertura > 0 ? (
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Total en cajón (con base)</span>
+                <span>Del día (sin base, Excel)</span>
                 <span className="font-medium tabular-nums">
-                  {formatCop(efectivo.esperadoEnCaja)}
+                  {formatCop(efectivoEsperadoSinApertura(efectivo))}
                 </span>
               </div>
             ) : null}
@@ -337,8 +337,14 @@ export function CajaInformePanel({
       {tieneTransferenciasIn ? (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Ingresos · transferencias
+            Ingresos · transferencias (no entran al cajón)
           </p>
+          <Line
+            label="Nequi"
+            value={nequi.monto}
+            count={nequi.cantidad}
+            sign="+"
+          />
           <Line
             label="Davivienda / Daviplata"
             value={davivienda.monto}
@@ -381,11 +387,12 @@ export function CajaInformePanel({
 
       <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/50 p-3">
         <div className="flex items-center justify-between text-sm font-semibold">
-          <span>Ingresos del día</span>
+          <span>Ingresos del día (efectivo + transferencias)</span>
           <span className="tabular-nums text-green-700">
             +{formatCop(informe.ingresosDia)}
           </span>
-        </div>        {egresos.total > 0 ? (
+        </div>
+        {egresos.total > 0 ? (
           <div className="flex items-center justify-between text-sm font-semibold">
             <span>Pagos del día</span>
             <span className="tabular-nums text-destructive">
